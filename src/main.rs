@@ -2074,7 +2074,7 @@ impl App {
             quad(&p, rect, [SURFACE, pl, pl, SURFACE], None, cut);
         }
         if let Some(t) = &hero {
-            quad(&p, rect, [Color32::WHITE.gamma_multiply(hero_a); 4], Some((t.id(), cover_uv(t.size_vec2(), rect))), cut);
+            quad(&p, rect, [Color32::WHITE.gamma_multiply(hero_a); 4], Some((t.id(), cover_uv(t.resolution_vec2(), rect))), cut);
         }
         let w = rect.width();
         let text_w = (w * 0.55).clamp(320.0, 600.0);
@@ -2109,7 +2109,7 @@ impl App {
         let max_logo = Vec2::new(text_w.min(440.0), (h * 0.3).clamp(80.0, 150.0));
         let title_top = match (&logo, logo_wait) {
             (Some(t), _) => {
-                let s = t.size_vec2();
+                let s = t.resolution_vec2();
                 let k = (max_logo.x / s.x).min(max_logo.y / s.y);
                 let r = egui::Rect::from_min_size(egui::pos2(x0, title_bottom - s.y * k), s * k);
                 egui::Image::new(t).tint(Color32::WHITE.gamma_multiply(logo_a)).paint_at(ui, r);
