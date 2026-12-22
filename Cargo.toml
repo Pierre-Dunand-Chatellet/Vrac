@@ -1,7 +1,11 @@
 [package]
 name = "vrac"
-version = "0.11.0"
+version = "0.12.0"
 edition = "2021"
+
+[features]
+# Pilotage par fichier pour les essais : voir src/essais.rs
+essais = []
 
 [dependencies]
 eframe = { version = "0.38", default-features = false, features = ["glow", "default_fonts", "x11", "wayland", "accesskit"] }
@@ -30,3 +34,7 @@ codegen-units = 1
 panic = "abort"
 strip = true
 
+
+# Essais : les images se décodent dix fois plus vite avec les bibliothèques optimisées.
+[profile.dev.package."*"]
+opt-level = 2

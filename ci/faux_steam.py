@@ -36,18 +36,23 @@ amis += '\t\t"%d"\n\t\t{\n\t\t\t"name"\t\t"Joueur d\'essai"\n\t\t\t"avatar"\t\t"
     '"UserLocalConfigStore"\n{\n\t"friends"\n\t{\n%s\t}\n\t"Software"\n\t{\n\t\t"Valve"\n\t\t{\n\t\t\t"Steam"\n\t\t\t{\n\t\t\t\t"apps"\n\t\t\t\t{\n%s\t\t\t\t}\n\t\t\t}\n\t\t}\n\t}\n}\n' % (amis, apps), encoding="utf-8")
 
 CLES = ["common", "type", "name"]
-corps_apps, corps = [], b""
+fiches = {}
 for appid, nom, *_ in JEUX:
     kv = bytes([0]) + struct.pack("<I", 0)
     kv += bytes([1]) + struct.pack("<I", 1) + b"game\0"
     kv += bytes([1]) + struct.pack("<I", 2) + nom.encode() + b"\0"
     kv += bytes([8]) + bytes([8])
-    data = bytes(60) + kv
-    corps += struct.pack("<II", appid, len(data)) + data
-corps += struct.pack("<I", 0)
-table = struct.pack("<I", len(CLES)) + b"".join(c.encode() + b"\0" for c in CLES)
-(racine / "appcache").mkdir(exist_ok=True)
-(racine / "appcache/appinfo.vdf").write_bytes(struct.pack("<IIQ", 0x0756_4429, 1, 16 + len(corps)) + corps + table)
+    fiches.setdefault(appid & 0xFF, []).append((appid, bytes(20) + kv))
+# Format de décembre 2026 : une fiche par jeu, répartie dans appinfo_00.vdf à appinfo_ff.vdf.
+table = b"".join(c.encode() + b"\0" for c in CLES)
+(racine / "appcache/appinfo").mkdir(parents=True, exist_ok=True)
+for lot, contenu in fiches.items():
+    index, donnees = b"", b""
+    for appid, data in contenu:
+        index += struct.pack("<IIII", appid, len(donnees), len(data), 0)
+        donnees += data
+    entete = struct.pack("<IIIIIIII", 0x0756_442A, 1, 0, 0, len(contenu), len(index), len(CLES), len(table)) + bytes(12)
+    (racine / f"appcache/appinfo/appinfo_{lot:02x}.vdf").write_bytes(entete + index + table + donnees)
 
 licences = b"".join(bytes([2]) + str(i).encode() + b"\0" + struct.pack("<I", appid) for i, (appid, *_r) in enumerate(JEUX))
 kv = bytes([0]) + b"1\0" + bytes([0]) + b"appids\0" + licences + bytes([8, 8, 8])

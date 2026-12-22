@@ -29,6 +29,14 @@ pub(crate) fn resolve(src: &Src, cache: &Path) -> Option<image::DynamicImage> {
             }
             img
         }
+        Src::Json(u, chemin, name) => {
+            if cache.join(name).exists() {
+                return resolve(&Src::Url(String::new(), name.clone()), cache);
+            }
+            let v: serde_json::Value = serde_json::from_str(&curl_get(u).ok()?).ok()?;
+            let image = v.pointer(chemin)?.as_str().filter(|i| i.starts_with("https://"))?;
+            resolve(&Src::Url(image.to_string(), name.clone()), cache)
+        }
     }
 }
 

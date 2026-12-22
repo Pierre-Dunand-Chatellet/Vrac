@@ -9,6 +9,21 @@ pub(crate) struct Friend {
     pub(crate) avatar: String,
     pub(crate) state: Option<u8>,
     pub(crate) game: String,
+    /// Numéro Steam du jeu en cours, quand Steam le donne.
+    pub(crate) appid: String,
+}
+
+/// 0 : Vrac est au premier plan, 1 : derrière, 2 : réduit.
+pub(crate) static VEILLE: AtomicU8 = AtomicU8::new(0);
+
+/// Secondes entre deux lectures du statut des amis ; rien quand la fenêtre est réduite.
+pub(crate) fn periode(cle: bool, veille: u8) -> Option<u64> {
+    match (veille, cle) {
+        (0, true) => Some(60),
+        (0, false) => Some(120),
+        (1, _) => Some(300),
+        _ => None,
+    }
 }
 
 impl Friend {
@@ -153,6 +168,7 @@ pub(crate) fn parse_summaries(t: &str) -> Vec<Friend> {
                 avatar: p["avatarhash"].as_str().unwrap_or("").to_string(),
                 state: Some(p["personastate"].as_u64().unwrap_or(0).min(9) as u8),
                 game: p["gameextrainfo"].as_str().unwrap_or("").to_string(),
+                appid: p["gameid"].as_str().unwrap_or("").to_string(),
             })
         })
         .collect()
@@ -170,12 +186,98 @@ pub(crate) fn api_friends(key: &str, me: u64) -> Result<Vec<Friend>, String> {
     Ok(out)
 }
 
+/// Au-delà, trop de demandes à Steam d'un coup : il faut une clé.
+const MAX_SANS_CLE: usize = 40;
+
+fn balise<'a>(t: &'a str, debut: &str) -> Option<&'a str> {
+    t.split_once(debut)?.1.split_once('>')?.1.split('<').next().map(str::trim).filter(|s| !s.is_empty())
+}
+
+fn html(s: &str) -> String {
+    s.replace("&#039;", "'").replace("&#39;", "'").replace("&quot;", "\"").replace("&lt;", "<").replace("&gt;", ">").replace("&amp;", "&")
+}
+
+/// Mini-profil public de Steam (celui qui s'affiche au survol d'un nom sur leur site) : (statut, jeu, numéro du jeu).
+pub(crate) fn parse_mini(t: &str) -> Option<(u8, String, String)> {
+    let classe = t.split_once("class=\"persona ")?.1.split('"').next()?;
+    if classe.contains("in-game") {
+        let nom = balise(t, "class=\"miniprofile_game_name").map(html).unwrap_or_default();
+        let suite = t.split_once("miniprofile_game").map_or("", |x| x.1);
+        let id: String = suite.split_once("/apps/").map_or("", |x| x.1).chars().take_while(|c| c.is_ascii_digit()).collect();
+        return Some((1, nom, id));
+    }
+    let absent = ["Away", "Snooze"].iter().any(|a| balise(t, "class=\"friend_status_online").is_some_and(|s| s.starts_with(a)));
+    match classe.trim() {
+        "online" => Some((if absent { 3 } else { 1 }, String::new(), String::new())),
+        "offline" => Some((0, String::new(), String::new())),
+        _ => None,
+    }
+}
+
+/// Plusieurs adresses avec un seul curl. Une réponse vide pour chaque échec.
+fn curl_lot(urls: &[String]) -> Vec<String> {
+    use std::io::Write;
+    use std::process::Stdio;
+    const FIN: &str = "\n@@vrac ";
+    let c = plat::quiet(Command::new(plat::curl()).args(["-s", "--connect-timeout", "8", "-m", "15", "-w", "\n@@vrac %{http_code}\n", "--config", "-"])).stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::null()).spawn();
+    let Ok(mut c) = c else { return vec![] };
+    if let Some(mut i) = c.stdin.take() {
+        let _ = i.write_all(urls.iter().map(|u| format!("url = \"{u}\"\n")).collect::<String>().as_bytes());
+    }
+    let Ok(out) = c.wait_with_output() else { return vec![] };
+    let t = String::from_utf8_lossy(&out.stdout).into_owned();
+    let mut v = vec![];
+    let mut reste = t.as_str();
+    while let Some((corps, suite)) = reste.split_once(FIN) {
+        let (code, apres) = suite.split_once('\n').unwrap_or((suite, ""));
+        v.push(if code.trim() == "200" { corps.to_string() } else { String::new() });
+        reste = apres;
+    }
+    v
+}
+
+/// Statut des amis sans clé. Rien si Steam ne répond à aucune demande.
+/// Une fiche peut manquer (Steam ralentit les demandes trop rapprochées) : on garde alors le dernier statut
+/// connu de cet ami, mais pas plus de `RATES_MAX` lectures de suite, pour ne pas afficher un vieux statut.
+pub(crate) const RATES_MAX: u8 = 3;
+pub(crate) fn note_rate(f: &mut Friend, rates: &mut HashMap<u64, u8>) {
+    let n = rates.entry(f.id).or_default();
+    *n = n.saturating_add(1);
+    if *n > RATES_MAX {
+        (f.state, f.game, f.appid) = Default::default();
+    }
+}
+
+fn public_friends(mut amis: Vec<Friend>, rates: &mut HashMap<u64, u8>) -> Option<Vec<Friend>> {
+    let base = std::env::var("VRAC_MINI").unwrap_or_else(|_| "https://steamcommunity.com/miniprofile".into());
+    let n = amis.len().min(MAX_SANS_CLE);
+    let urls: Vec<String> = amis[..n].iter().map(|f| format!("{base}/{}", f.id.saturating_sub(STEAM64))).collect();
+    let mut lus = 0;
+    let textes = curl_lot(&urls);
+    for (i, f) in amis.iter_mut().take(n).enumerate() {
+        let t = textes.get(i).map_or("", String::as_str);
+        let Some((etat, jeu, appid)) = parse_mini(t) else {
+            note_rate(f, rates);
+            continue;
+        };
+        lus += 1;
+        rates.remove(&f.id);
+        (f.state, f.game, f.appid) = (Some(etat), jeu, appid);
+        if t.contains("class=\"persona in-game") && f.game.is_empty() {
+            let v: serde_json::Value = curl_lot(&[format!("{base}/{}/json", f.id.saturating_sub(STEAM64))]).first().and_then(|t| serde_json::from_str(t).ok()).unwrap_or_default();
+            f.game = v["in_game"]["name"].as_str().filter(|s| !s.is_empty()).unwrap_or("un jeu").to_string();
+        }
+    }
+    amis.sort_by_key(|f| (f.rank(), f.name.to_lowercase()));
+    (lus > 0).then_some(amis)
+}
+
 pub(crate) enum FriendsMsg {
     List(Vec<Friend>, bool),
     Error(String),
 }
 
-pub(crate) fn spawn_friends(ctx: egui::Context, key: String, generation: Arc<AtomicUsize>) -> mpsc::Receiver<FriendsMsg> {
+pub(crate) fn spawn_friends(ctx: egui::Context, key: String, sans_cle: bool, generation: Arc<AtomicUsize>) -> mpsc::Receiver<FriendsMsg> {
     let (tx, rx) = mpsc::channel();
     let mine = generation.load(Relaxed);
     std::thread::spawn(move || {
@@ -184,10 +286,11 @@ pub(crate) fn spawn_friends(ctx: egui::Context, key: String, generation: Arc<Ato
             ctx.request_repaint();
             ok
         };
-        if !send(FriendsMsg::List(local_friends(), false)) || key.is_empty() {
+        let locaux = local_friends();
+        if !send(FriendsMsg::List(locaux.clone(), false)) || (key.is_empty() && (!sans_cle || locaux.is_empty())) {
             return;
         }
-        if !valid_key(&key) {
+        if !key.is_empty() && !valid_key(&key) {
             send(FriendsMsg::Error("Une clé d'API Steam fait 32 caractères (chiffres et lettres de A à F).".into()));
             return;
         }
@@ -195,9 +298,14 @@ pub(crate) fn spawn_friends(ctx: egui::Context, key: String, generation: Arc<Ato
             send(FriendsMsg::Error("Aucun compte Steam connecté : statut des amis indisponible.".into()));
             return;
         };
+        let (mut connus, mut rates) = (locaux, HashMap::new());
         while generation.load(Relaxed) == mine {
-            let (m, stop) = match api_friends(&key, me) {
-                Ok(v) => (FriendsMsg::List(v, true), false),
+            let lu = if key.is_empty() { public_friends(connus.clone(), &mut rates).ok_or_else(|| "Statut des amis indisponible : Steam ne répond pas.".to_string()) } else { api_friends(&key, me) };
+            let (m, stop) = match lu {
+                Ok(v) => {
+                    connus = v.clone();
+                    (FriendsMsg::List(v, true), false)
+                }
                 Err(e) => {
                     let refused = e.starts_with(CLE_REFUSEE);
                     (FriendsMsg::Error(e), refused)
@@ -206,11 +314,13 @@ pub(crate) fn spawn_friends(ctx: egui::Context, key: String, generation: Arc<Ato
             if !send(m) || stop {
                 return;
             }
-            for _ in 0..60 {
+            let mut attente = 0;
+            while periode(!key.is_empty(), VEILLE.load(Relaxed)).is_none_or(|p| attente < p) {
                 if generation.load(Relaxed) != mine {
                     return;
                 }
                 std::thread::sleep(std::time::Duration::from_secs(1));
+                attente += 1;
             }
         }
     });

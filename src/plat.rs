@@ -195,8 +195,23 @@ pub fn local_offset() -> i64 {
 }
 
 pub fn open(target: &str) {
+    #[cfg(feature = "essais")]
+    if std::env::var_os("VRAC_ESSAIS").is_some() {
+        crate::essais::note(&format!("ouvrir {target}"));
+        return;
+    }
     #[cfg(windows)]
     {
+        // Un .exe est lancé depuis son dossier : beaucoup de jeux y cherchent leurs fichiers.
+        // S'il demande les droits d'administrateur, ce lancement échoue et l'Explorateur prend le relais.
+        let p = Path::new(target);
+        if p.extension().is_some_and(|e| e.eq_ignore_ascii_case("exe")) && p.is_file() {
+            if let Some(d) = p.parent() {
+                if Command::new(p).current_dir(d).spawn().is_ok() {
+                    return;
+                }
+            }
+        }
         let _ = quiet(Command::new("explorer.exe").arg(target)).spawn();
     }
     #[cfg(target_os = "macos")]
@@ -226,6 +241,84 @@ pub fn open(target: &str) {
 fn is_executable(p: &Path) -> bool {
     use std::os::unix::fs::PermissionsExt;
     std::fs::metadata(p).is_ok_and(|m| m.permissions().mode() & 0o111 != 0)
+}
+
+/// La lecture d'une manette : numéro (0 à 3) -> (boutons, stick gauche x, y), ou rien si elle n'est pas branchée.
+#[cfg(windows)]
+pub fn xinput() -> Option<impl Fn(u32) -> Option<(u16, i16, i16)>> {
+    #[repr(C)]
+    #[derive(Default)]
+    struct Etat {
+        paquet: u32,
+        boutons: u16,
+        gachettes: [u8; 2],
+        gauche: [i16; 2],
+        droite: [i16; 2],
+    }
+    #[link(name = "kernel32")]
+    extern "system" {
+        fn LoadLibraryA(nom: *const u8) -> isize;
+        fn GetProcAddress(module: isize, nom: *const u8) -> *const std::ffi::c_void;
+    }
+    type GetState = unsafe extern "system" fn(u32, *mut Etat) -> u32;
+    let f: GetState = unsafe {
+        let m = LoadLibraryA(c"xinput1_4.dll".as_ptr().cast());
+        if m == 0 {
+            return None;
+        }
+        let f = GetProcAddress(m, c"XInputGetState".as_ptr().cast());
+        if f.is_null() {
+            return None;
+        }
+        std::mem::transmute::<*const std::ffi::c_void, GetState>(f)
+    };
+    Some(move |n| {
+        let mut e = Etat::default();
+        (unsafe { f(n, &mut e) } == 0).then_some((e.boutons, e.gauche[0], e.gauche[1]))
+    })
+}
+
+/// Rien si Vrac est déjà ouvert avec les mêmes réglages : sa fenêtre passe devant.
+#[cfg(windows)]
+pub fn seule_instance() -> Option<isize> {
+    #[link(name = "kernel32")]
+    extern "system" {
+        fn CreateMutexW(attrs: *const std::ffi::c_void, owner: i32, name: *const u16) -> isize;
+        fn GetLastError() -> u32;
+    }
+    #[link(name = "user32")]
+    extern "system" {
+        fn FindWindowW(classe: *const u16, titre: *const u16) -> isize;
+        fn IsIconic(h: isize) -> i32;
+        fn ShowWindow(h: isize, cmd: i32) -> i32;
+        fn SetForegroundWindow(h: isize) -> i32;
+    }
+    const EXISTE_DEJA: u32 = 183;
+    const SW_RESTORE: i32 = 9;
+    let wide = |s: &str| s.encode_utf16().chain(Some(0)).collect::<Vec<u16>>();
+    let nom: String = path_key(&config_dir()).chars().map(|c| if c.is_alphanumeric() { c } else { '_' }).collect();
+    unsafe {
+        let m = CreateMutexW(std::ptr::null(), 0, wide(&format!("Local\\Vrac_{nom}")).as_ptr());
+        if m == 0 || GetLastError() != EXISTE_DEJA {
+            return Some(m);
+        }
+        let h = FindWindowW(wide("Window Class").as_ptr(), wide("Vrac").as_ptr());
+        if h != 0 {
+            if IsIconic(h) != 0 {
+                ShowWindow(h, SW_RESTORE);
+            }
+            SetForegroundWindow(h);
+        }
+        None
+    }
+}
+#[cfg(unix)]
+pub fn seule_instance() -> Option<Option<std::fs::File>> {
+    use std::os::fd::AsRawFd;
+    let _ = std::fs::create_dir_all(config_dir());
+    let Ok(f) = std::fs::File::create(config_dir().join("ouvert.lock")) else { return Some(None) };
+    let pris = unsafe { libc::flock(f.as_raw_fd(), libc::LOCK_EX | libc::LOCK_NB) } != 0;
+    (!pris).then_some(Some(f))
 }
 
 pub fn choose_file(images: bool) -> Result<Option<String>, String> {

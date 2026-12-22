@@ -8,7 +8,27 @@ pub(crate) fn titre() -> egui::FontFamily {
 }
 
 pub(crate) fn accent_of(st: &State) -> Color32 {
+    lisible(couleur_choisie(st))
+}
+pub(crate) fn couleur_choisie(st: &State) -> Color32 {
     st.couleur.map_or(ACCENTS[st.accent.min(ACCENTS.len() - 1)].0, |[r, g, b]| Color32::from_rgb(r, g, b))
+}
+
+/// Rapport de contraste entre deux couleurs opaques (1 à 21, formule WCAG).
+pub(crate) fn contraste(a: Color32, b: Color32) -> f32 {
+    let l = |c: Color32| {
+        let [r, g, b, _] = egui::Rgba::from(c).to_array();
+        0.2126 * r + 0.7152 * g + 0.0722 * b + 0.05
+    };
+    (l(a) / l(b)).max(l(b) / l(a))
+}
+
+/// La même couleur, éclaircie juste assez pour se voir sur le fond sombre (3:1).
+pub(crate) fn lisible(c: Color32) -> Color32 {
+    if contraste(c, SURFACE) >= 3.0 {
+        return c;
+    }
+    (0..=20).map(|k| mix(c, Color32::WHITE, k as f32 / 20.0)).find(|c| contraste(*c, SURFACE) >= 5.0).unwrap_or(Color32::WHITE)
 }
 
 pub(crate) fn apply_theme(ctx: &egui::Context, accent: Color32) {
@@ -264,6 +284,25 @@ pub(crate) fn draw_search(p: &egui::Painter, c: egui::Pos2, col: Color32) {
     p.line_segment([c + Vec2::new(2.2, 2.2), c + Vec2::new(6.0, 6.0)], s);
 }
 
+pub(crate) fn draw_dice(p: &egui::Painter, c: egui::Pos2, col: Color32) {
+    p.rect_stroke(egui::Rect::from_center_size(c, Vec2::splat(15.0)), 3.5, egui::Stroke::new(1.7, col), egui::StrokeKind::Inside);
+    for d in [Vec2::new(-3.0, -3.0), Vec2::ZERO, Vec2::new(3.0, 3.0)] {
+        p.circle_filled(c + d, 1.5, col);
+    }
+}
+
+/// Un bouton en pilule avec un dessin à gauche.
+pub(crate) fn icon_pill(ui: &mut egui::Ui, dessin: Dessin, label: &str) -> egui::Response {
+    let g = ui.painter().layout_no_wrap(label.to_string(), FontId::new(14.0, gras()), Color32::WHITE);
+    let (r, resp) = ui.allocate_exact_size(Vec2::new(g.size().x + 52.0, 34.0), Sense::click());
+    resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, label));
+    let h = fade(ui.ctx(), resp.id.with("survol"), resp.hovered(), 0.12);
+    ui.painter().rect_filled(r, 17.0, mix(SURFACE, Color32::from_rgb(0x2a, 0x2d, 0x33), h));
+    dessin(ui.painter(), egui::pos2(r.min.x + 22.0, r.center().y), Color32::WHITE);
+    ui.painter().galley(egui::pos2(r.min.x + 36.0, r.center().y - g.size().y / 2.0), g, Color32::WHITE);
+    resp
+}
+
 pub(crate) fn draw_play(p: &egui::Painter, c: egui::Pos2, col: Color32) {
     p.add(egui::Shape::convex_polygon(vec![c + Vec2::new(-4.0, -6.5), c + Vec2::new(6.5, 0.0), c + Vec2::new(-4.0, 6.5)], col, egui::Stroke::NONE));
 }
@@ -356,12 +395,13 @@ pub(crate) fn window_buttons(ui: &mut egui::Ui, maximized: bool) {
 }
 
 pub(crate) fn pill_row(ui: &mut egui::Ui, id: egui::Id, items: &[(&str, Option<usize>)], active: Option<usize>, idle: Color32, role: egui::Role) -> Option<usize> {
+    let marge = if role == egui::Role::Tab && items.iter().all(|i| i.1.is_none()) { 11.0 } else { 16.0 };
     let font = FontId::new(14.0, gras());
     let mut cells = vec![];
     for (k, (label, count)) in items.iter().enumerate() {
         let lg = ui.painter().layout_no_wrap(label.to_string(), font.clone(), Color32::PLACEHOLDER);
         let cg = count.map(|c| ui.painter().layout_no_wrap(c.to_string(), FontId::proportional(13.0), Color32::PLACEHOLDER));
-        let w = 32.0 + lg.size().x + cg.as_ref().map_or(0.0, |g| 7.0 + g.size().x);
+        let w = 2.0 * marge + lg.size().x + cg.as_ref().map_or(0.0, |g| 7.0 + g.size().x);
         let (r, resp) = ui.allocate_exact_size(Vec2::new(w, 34.0), Sense::click());
         let on = active == Some(k);
         let name = match count {
@@ -388,7 +428,7 @@ pub(crate) fn pill_row(ui: &mut egui::Ui, id: egui::Id, items: &[(&str, Option<u
     let mut clicked = None;
     for (k, (r, resp, lg, cg, _)) in cells.into_iter().enumerate() {
         let cov = ind.map_or(0.0, |i| overlap(i, r));
-        let x = r.min.x + 16.0;
+        let x = r.min.x + marge;
         let lw = lg.size().x;
         p.galley(egui::pos2(x, r.center().y - lg.size().y / 2.0), lg, mix(Color32::WHITE, FOND, cov));
         if let Some(g) = cg {

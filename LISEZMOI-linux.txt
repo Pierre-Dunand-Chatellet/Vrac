@@ -27,7 +27,9 @@ Ce qu'il lit et ce qu'il envoie
     amis). Ces fichiers ne sont envoyés nulle part.
   - Accès réseau : le téléchargement des images (pochettes, grandes images, logos et
     avatars des amis, serveurs d'images de Steam) ; avec une clé d'API Steam facultative,
-    une demande par minute à api.steampowered.com pour le statut des amis. Images
+    une demande par minute à api.steampowered.com pour le statut des amis ; sans clé, la
+    fiche publique de chaque ami sur steamcommunity.com toutes les 2 minutes (ça se coupe
+    dans les Réglages) ; au démarrage, une demande à GitHub (nouvelle version ?). Images
     gardées ensuite dans ~/.cache/Vrac/covers.
   - Tes réglages (favoris, jeux masqués, taille de fenêtre) sont dans
     ~/.config/Vrac/state.json. La clé d'API, si tu en mets une, est gardée dans

@@ -3,7 +3,6 @@ use crate::*;
 pub(crate) const PAGE_JEUX: usize = 0;
 pub(crate) const PAGE_PROFIL: usize = 1;
 pub(crate) const PAGE_REGLAGES: usize = 2;
-pub(crate) const TOUT: usize = 3;
 pub(crate) const BARRE_H: f32 = 76.0;
 pub(crate) const MARGE: f32 = 32.0;
 
@@ -58,6 +57,22 @@ pub(crate) struct App {
     /// Fenêtre native (HWND sous Windows), pour le flou Acrylique.
     pub(crate) fenetre: isize,
     pub(crate) flou: bool,
+    /// Dernier affichage de chaque image, pour libérer celles qu'on ne voit plus.
+    pub(crate) vues: HashMap<String, f64>,
+    pub(crate) menage: f64,
+    pub(crate) manette_rx: mpsc::Receiver<Bouton>,
+    pub(crate) boutons: Vec<Bouton>,
+    pub(crate) version_rx: Option<mpsc::Receiver<String>>,
+    pub(crate) version: Option<String>,
+    pub(crate) hasard: Option<String>,
+    pub(crate) remonte: bool,
+    /// Jeux installés affichés en ce moment : le tirage au sort se fait parmi eux.
+    pub(crate) candidats: Vec<String>,
+    /// Amis en train de jouer à un jeu de la bibliothèque : identifiant du jeu -> amis.
+    pub(crate) joueurs: HashMap<String, Vec<Friend>>,
+    pub(crate) ami_cherche: String,
+    #[cfg(feature = "essais")]
+    pub(crate) essais: essais::Essais,
 }
 impl App {
     pub(crate) fn new(cc: &eframe::CreationContext<'_>) -> Self {
@@ -77,8 +92,11 @@ impl App {
         }
         let mut st = load_state();
         st.page = st.page.min(2);
-        st.tab = st.tab.min(3);
-        st.sort = st.sort.min(2);
+        if st.tab != TOUT && !PLATEFORMES.iter().any(|p| p.0 == st.tab) {
+            st.tab = TOUT;
+        }
+        st.plateformes = ordre_plateformes(&st.plateformes);
+        st.sort = st.sort.min(3);
         st.on_launch = st.on_launch.min(2);
         st.motion = st.motion.map(|m| m.min(2));
         st.transparence = if st.transparence.is_finite() { st.transparence.clamp(0.0, 1.0) } else { 0.5 };
@@ -113,7 +131,8 @@ impl App {
         st.card_w = if st.card_w.is_finite() { st.card_w.clamp(120.0, 260.0) } else { 170.0 };
         cc.egui_ctx.set_theme(egui::ThemePreference::Dark);
         apply_theme(&cc.egui_ctx, accent_of(&st));
-        let games = scan_all(&st.custom);
+        // La première recherche se fait en arrière-plan (fin de cette fonction) : la fenêtre s'ouvre tout de suite.
+        let games = vec![];
         let (jobs, rx) = spawn_loader(cc.egui_ctx.clone());
         let (pick_tx, pick_rx) = mpsc::channel();
         let (persona, avatar) = steam_profile();
@@ -122,8 +141,9 @@ impl App {
             cc.egui_ctx.load_texture("avatar", color_image(i), egui::TextureOptions::LINEAR)
         });
         let friends_gen = Arc::new(AtomicUsize::new(0));
-        let friends_rx = spawn_friends(cc.egui_ctx.clone(), api_key.clone(), friends_gen.clone());
+        let friends_rx = spawn_friends(cc.egui_ctx.clone(), api_key.clone(), st.amis_statut, friends_gen.clone());
         let key_edit = api_key.clone();
+        let version_rx = st.nouvelle_version.then(|| spawn_version(cc.egui_ctx.clone()));
         let mut app = App {
             games,
             tex: HashMap::new(),
@@ -174,9 +194,23 @@ impl App {
             motion_rx,
             fenetre: plat::native_window(cc),
             flou: false,
+            vues: HashMap::new(),
+            menage: 0.0,
+            manette_rx: spawn_manette(cc.egui_ctx.clone()),
+            boutons: vec![],
+            version_rx,
+            version: None,
+            hasard: None,
+            remonte: false,
+            candidats: vec![],
+            joueurs: HashMap::new(),
+            ami_cherche: String::new(),
+            #[cfg(feature = "essais")]
+            essais: Default::default(),
         };
         app.diag = setup_lines();
         app.apply_effects();
+        app.rescan(&cc.egui_ctx);
         app
     }
 
@@ -203,7 +237,7 @@ impl App {
     pub(crate) fn restart_friends(&mut self, ctx: &egui::Context) {
         self.friends_gen.fetch_add(1, Relaxed);
         self.friends_err = None;
-        self.friends_rx = spawn_friends(ctx.clone(), self.api_key.clone(), self.friends_gen.clone());
+        self.friends_rx = spawn_friends(ctx.clone(), self.api_key.clone(), self.st.amis_statut, self.friends_gen.clone());
     }
 
     pub(crate) fn rescan(&mut self, ctx: &egui::Context) {
@@ -223,7 +257,6 @@ impl App {
         self.spin_from = self.spin(ctx, now).unwrap_or(0.0) % TAU;
         self.scan_t0 = now;
         self.scan_rx = Some(rx);
-        self.restart_friends(ctx);
     }
 
     pub(crate) fn toast(&mut self, ctx: &egui::Context, text: String) {
@@ -232,6 +265,7 @@ impl App {
 
     pub(crate) fn image(&mut self, now: f64, key: String, kind: Kind, srcs: impl FnOnce() -> (Vec<Src>, Vec<Src>)) -> Option<TextureHandle> {
         if let Some(t) = self.tex.get(&key) {
+            self.vues.insert(key, now);
             return Some(t.clone());
         }
         if !self.requested.contains_key(&key) && !self.missing.contains(&key) {
@@ -244,6 +278,54 @@ impl App {
             }
         }
         None
+    }
+
+    /// Au-delà de 120 images, oublie celles qui n'ont pas été affichées depuis 20 s (elles seront relues au besoin).
+    pub(crate) fn libere_images(&mut self, now: f64) {
+        if now - self.menage < 5.0 {
+            return;
+        }
+        self.menage = now;
+        if self.tex.len() > 120 {
+            let vues = &self.vues;
+            self.tex.retain(|k, _| vues.get(k).is_some_and(|t| now - t < 20.0));
+        }
+        let tex = &self.tex;
+        self.vues.retain(|k, _| tex.contains_key(k));
+    }
+
+    /// Le jeu de la bibliothèque auquel joue cet ami.
+    pub(crate) fn jeu_de(&self, f: &Friend) -> Option<usize> {
+        if f.game.is_empty() {
+            return None;
+        }
+        let (id, nom) = (format!("steam:{}", f.appid), plie(&f.game));
+        self.games.iter().position(|g| g.id == id).or_else(|| self.games.iter().position(|g| plie(&g.name) == nom))
+    }
+
+    pub(crate) fn range_joueurs(&mut self) {
+        let mut j: HashMap<String, Vec<Friend>> = HashMap::new();
+        for f in &self.friends {
+            if let Some(i) = self.jeu_de(f) {
+                j.entry(self.games[i].id.clone()).or_default().push(f.clone());
+            }
+        }
+        self.joueurs = j;
+    }
+
+    pub(crate) fn tire_au_sort(&mut self, ctx: &egui::Context) {
+        let choix: Vec<&String> = self.candidats.iter().filter(|c| Some(*c) != self.hasard.as_ref()).collect();
+        if choix.is_empty() {
+            self.toast(ctx, "Aucun jeu installé à tirer au sort ici".to_string());
+            return;
+        }
+        let graine = SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_nanos() as u64);
+        // splitmix64 : les nanosecondes seules avancent par paliers de 100 sous Windows.
+        let mut z = graine.wrapping_add(0x9e37_79b9_7f4a_7c15);
+        z = (z ^ (z >> 30)).wrapping_mul(0xbf58_476d_1ce4_e5b9);
+        z = (z ^ (z >> 27)).wrapping_mul(0x94d0_49bb_1331_11eb);
+        self.hasard = Some(choix[((z ^ (z >> 31)) % choix.len() as u64) as usize].clone());
+        self.hero_t0 = ctx.input(|i| i.time);
     }
 
     pub(crate) fn cover_srcs(g: &Game) -> Vec<Src> {
@@ -300,10 +382,19 @@ impl App {
     }
 
     pub(crate) fn act(&mut self, ctx: &egui::Context, i: usize, a: Act) {
+        if matches!(a, Act::Autre) {
+            self.tire_au_sort(ctx);
+            return;
+        }
         let g = self.games[i].clone();
         let steam_id = g.id.trim_start_matches("steam:");
         match a {
+            Act::Autre => {}
             Act::Play => {
+                if g.store == Store::Other && !g.launch_url.contains("shell:") && !Path::new(&g.launch_url).exists() {
+                    self.toast(ctx, format!("{} introuvable : le programme a été déplacé ou supprimé", g.name));
+                    return;
+                }
                 let t = ctx.input(|i| i.time);
                 if self.last_play.as_ref().is_some_and(|(id, at)| *id == g.id && t - at < 3.0) {
                     return;
@@ -337,6 +428,7 @@ impl App {
             },
             Act::StorePage => match g.store {
                 Store::Steam => open_url(&format!("steam://store/{steam_id}")),
+                Store::Gog => open_url(&format!("https://www.gog.com/fr/games?query={}", plie(&g.name).replace(' ', "%20"))),
                 _ => {
                     let q: String = g.name.chars().map(|c| if c.is_alphanumeric() { c.to_string() } else { "%20".into() }).collect();
                     open_url(&format!("https://store.epicgames.com/fr/browse?q={q}"));
@@ -371,7 +463,7 @@ impl App {
             if g.dir.is_some() {
                 item(ui, "Ouvrir le dossier du jeu", Act::Folder);
             }
-            if g.store != Store::Other {
+            if matches!(g.store, Store::Steam | Store::Epic | Store::Gog) {
                 item(ui, "Page du magasin", Act::StorePage);
             }
             item(ui, "Changer la pochette…", Act::Cover);
@@ -390,6 +482,14 @@ impl App {
 
 impl eframe::App for App {
     fn raw_input_hook(&mut self, ctx: &egui::Context, raw: &mut egui::RawInput) {
+        #[cfg(feature = "essais")]
+        self.essais.avance(ctx, raw);
+        for b in self.manette_rx.try_iter() {
+            match b.touche() {
+                Some(key) => raw.events.extend([true, false].map(|pressed| egui::Event::Key { key, physical_key: None, pressed, repeat: false, modifiers: Default::default() })),
+                None => self.boutons.push(b),
+            }
+        }
         let maxi = raw.viewports.get(&raw.viewport_id).and_then(|v| v.maximized).unwrap_or(false);
         let Some(r) = raw.screen_rect.filter(|_| cfg!(windows) && !maxi) else { return };
         let mut start = None;
@@ -419,6 +519,8 @@ impl eframe::App for App {
     fn ui(&mut self, root: &mut egui::Ui, _: &mut eframe::Frame) {
         let ctx = &root.ctx().clone();
         let (time, focused) = ctx.input(|i| (i.time, i.focused));
+        #[cfg(feature = "essais")]
+        ctx.request_repaint_after(std::time::Duration::from_millis(16));
         if ctx.input(|i| i.events.iter().any(|e| matches!(e, egui::Event::Text(_) | egui::Event::Key { pressed: true, .. }))) {
             self.kbd_at = time;
         }
@@ -460,13 +562,19 @@ impl eframe::App for App {
         while let Ok(m) = self.friends_rx.try_recv() {
             match m {
                 FriendsMsg::List(v, live) => {
-                    if live || !self.friends_live {
-                        self.friends = v;
-                    }
-                    self.friends_live = live;
                     if live {
                         self.friends_err = None;
+                        if self.friends_live && self.st.amis_annonce {
+                            let joue = |f: &&Friend| f.state.is_some_and(|s| s > 0) && !f.game.is_empty();
+                            let nouveau = v.iter().filter(joue).find(|f| self.friends.iter().any(|a| a.id == f.id && a.state.is_some() && a.game != f.game));
+                            if let Some(t) = nouveau.map(|f| format!("{} joue à {}", f.name, f.game)) {
+                                self.toast(ctx, t);
+                            }
+                        }
                     }
+                    self.friends = v;
+                    self.friends_live = live;
+                    self.range_joueurs();
                 }
                 FriendsMsg::Error(e) => self.friends_err = Some(e),
             }
@@ -477,6 +585,7 @@ impl eframe::App for App {
         }
         if let Some(games) = self.scan_rx.as_ref().and_then(|r| r.try_recv().ok()) {
             self.games = games;
+            self.range_joueurs();
             self.diag = setup_lines();
             self.spin_stop = self.spin(ctx, time).map(|a| (a, time));
             self.scan_rx = None;
@@ -484,6 +593,10 @@ impl eframe::App for App {
             let keep = |k: &String| k.starts_with("ava:") || ids.contains(k.split_once(':').filter(|(p, _)| *p == "hero" || *p == "logo").map_or(k.as_str(), |(_, r)| r));
             self.tex.retain(|k, _| keep(k));
         }
+        if let Some(v) = self.version_rx.as_ref().and_then(|r| r.try_recv().ok()) {
+            self.version = Some(v).filter(|v| *v != self.st.version_ignoree);
+        }
+        self.libere_images(time);
         let accent = accent_of(&self.st);
         let mut rescan = ctx.input(|i| i.key_pressed(egui::Key::F5));
         let mut manual = rescan;
@@ -513,6 +626,7 @@ impl eframe::App for App {
             }
         }
         let (inner, maxi, mini, closing) = ctx.input(|i| (i.viewport().inner_rect, i.viewport().maximized.unwrap_or(false), i.viewport().minimized.unwrap_or(false), i.viewport().close_requested()));
+        VEILLE.store(if mini { 2 } else { !(focused || cfg!(feature = "essais")) as u8 }, Relaxed);
         if !mini {
             self.st.maximized = maxi;
             if let Some(r) = inner.filter(|r| !maxi && r.width() > 300.0) {
@@ -601,13 +715,32 @@ impl eframe::App for App {
             ctx.request_repaint();
         }
 
-        let mut counts = [0usize; 4];
-        for g in self.games.iter().filter(|g| !self.st.hidden.contains(&g.id)) {
+        let mut counts = [0usize; 7];
+        for g in self.games.iter().filter(|g| !self.st.hidden.contains(&g.id) && !self.st.plateformes_cachees.contains(&g.group())) {
             counts[g.group()] += 1;
             counts[TOUT] += 1;
         }
-        if self.st.tab < TOUT && counts[self.st.tab] == 0 {
+        if self.st.tab != TOUT && !self.games.is_empty() && counts[self.st.tab] == 0 {
             self.st.tab = TOUT;
+        }
+        let onglets: Vec<usize> = self.st.plateformes.iter().copied().filter(|&n| counts[n] > 0).chain([TOUT]).collect();
+        let mut pad_fav = false;
+        for b in std::mem::take(&mut self.boutons) {
+            self.kbd_at = time;
+            match b {
+                Bouton::Lb | Bouton::Rb if self.st.page == PAGE_JEUX => {
+                    let k = onglets.iter().position(|&n| n == self.st.tab).unwrap_or(0);
+                    let k = if b == Bouton::Rb { (k + 1) % onglets.len() } else { (k + onglets.len() - 1) % onglets.len() };
+                    self.st.tab = onglets[k];
+                    self.query.clear();
+                    self.sel = None;
+                    dirty = true;
+                }
+                Bouton::Lb | Bouton::Rb => self.st.page = PAGE_JEUX,
+                Bouton::X => pad_fav = true,
+                Bouton::Y => self.tire_au_sort(ctx),
+                _ => {}
+            }
         }
         let view = (self.st.page, self.st.tab, self.query.clone(), self.filter as u8, self.st.sort);
         let to_top = self.view.as_ref().is_some_and(|v| *v != view);
@@ -617,15 +750,20 @@ impl eframe::App for App {
         }
         self.view = Some(view);
         let page = self.st.page;
-        let tab = self.st.tab;
-        let q = self.query.to_lowercase();
+        let q = plie(&self.query);
+        // Une recherche regarde partout, pas seulement dans l'onglet ouvert.
+        let tab = if q.is_empty() { self.st.tab } else { TOUT };
+        if to_top {
+            self.hasard = None;
+        }
         let show_hidden = self.filter == Filter::Hidden;
         let mut idx: Vec<usize> = (0..self.games.len())
             .filter(|&i| {
                 let g = &self.games[i];
                 self.st.hidden.contains(&g.id) == show_hidden
+                    && !self.st.plateformes_cachees.contains(&g.group())
                     && (tab == TOUT || g.group() == tab)
-                    && g.name.to_lowercase().contains(&q)
+                    && score(&g.name, &q).is_some()
                     && match self.filter {
                         Filter::All | Filter::Hidden => true,
                         Filter::Installed => g.installed,
@@ -638,23 +776,42 @@ impl eframe::App for App {
             let first = match self.st.sort {
                 1 => self.last(g),
                 2 => g.playtime as u64,
+                3 => g.size,
                 _ => 0,
             };
-            (std::cmp::Reverse(first), g.name.to_lowercase())
+            let pertinence = if q.is_empty() { None } else { Some((score(&g.name, &q), !g.installed)) };
+            (pertinence, std::cmp::Reverse(first), plie(&g.name))
         });
+        self.candidats = idx.iter().filter(|&&i| self.games[i].installed).map(|&i| self.games[i].id.clone()).collect();
         let mut blocks: Vec<(String, Vec<usize>)> = vec![];
-        for (grp, who) in [(0, "Steam"), (1, "Epic"), (2, "Autres")] {
-            for (inst, what) in [(true, "Installés"), (false, "À installer")] {
-                let list: Vec<usize> = idx.iter().copied().filter(|&i| self.games[i].group() == grp && self.games[i].installed == inst).collect();
-                if !list.is_empty() {
-                    blocks.push((if tab == TOUT { format!("{who} · {}", what.to_lowercase()) } else { what.to_string() }, list));
+        if !q.is_empty() {
+            if !idx.is_empty() {
+                blocks.push(("Résultats".into(), idx.clone()));
+            }
+        } else {
+            let en_tete = matches!(self.filter, Filter::All | Filter::Installed);
+            let (favs, reste): (Vec<usize>, Vec<usize>) = idx.iter().copied().partition(|&i| en_tete && self.st.favs.contains(&self.games[i].id));
+            if !favs.is_empty() {
+                blocks.push(("Favoris".into(), favs));
+            }
+            let par_plateforme = tab == TOUT && !self.st.melange;
+            let groupes: Vec<Option<usize>> = if par_plateforme { self.st.plateformes.iter().map(|&n| Some(n)).collect() } else { vec![None] };
+            for grp in groupes {
+                for (inst, what) in [(true, "Installés"), (false, "À installer")] {
+                    let list: Vec<usize> = reste.iter().copied().filter(|&i| grp.is_none_or(|n| self.games[i].group() == n) && self.games[i].installed == inst).collect();
+                    if !list.is_empty() {
+                        blocks.push((grp.map_or(what.to_string(), |n| format!("{} · {}", nom_plateforme(n), what.to_lowercase())), list));
+                    }
                 }
             }
         }
         let order: Vec<usize> = blocks.iter().flat_map(|b| b.1.iter().copied()).collect();
         let n = order.len();
         self.sel = self.sel.filter(|&s| s < n);
-        let vedette = if page == PAGE_JEUX && q.is_empty() && self.filter == Filter::All {
+        let tirage = self.hasard.as_ref().filter(|_| page == PAGE_JEUX && q.is_empty()).and_then(|id| self.games.iter().position(|g| g.id == *id));
+        let vedette = if tirage.is_some() {
+            tirage
+        } else if page == PAGE_JEUX && q.is_empty() && self.filter == Filter::All {
             idx.iter().copied().filter(|&i| self.games[i].installed && (self.last(&self.games[i]) > 0 || self.games[i].playtime > 0)).max_by_key(|&i| (self.last(&self.games[i]), self.games[i].playtime))
         } else {
             None
@@ -677,7 +834,7 @@ impl eframe::App for App {
             let mut launch = None;
             let mut act: Option<(usize, Act)> = None;
             let mut area = egui::ScrollArea::vertical().id_salt(("defile", page)).auto_shrink([false, false]);
-            if to_top {
+            if to_top || std::mem::take(&mut self.remonte) {
                 area = area.vertical_scroll_offset(0.0);
             }
             let scroll = area.show(ui, |ui| {
@@ -700,7 +857,7 @@ impl eframe::App for App {
                             let mut child = ui.new_child(egui::UiBuilder::new().max_rect(egui::Rect::from_min_size(space.min, Vec2::new(w, hero_h))));
                             child.set_clip_rect(space.intersect(ui.clip_rect()));
                             child.multiply_opacity(hero_a * if vedette.is_some() { 1.0 } else { frac });
-                            let r = self.hero(&mut child, i, hero_h, accent, time);
+                            let r = self.hero(&mut child, i, hero_h, accent, time, tirage == Some(i));
                             if let (Some(a), true) = (r, vedette.is_some()) {
                                 act = Some((i, a));
                             }
@@ -723,6 +880,13 @@ impl eframe::App for App {
                         self.settings(ui, accent, &mut rescan, &mut dirty);
                         return;
                     }
+                    if self.games.is_empty() && self.scan_rx.is_some() {
+                        ui.vertical_centered(|ui| {
+                            ui.add_space(40.0);
+                            ui.label(RichText::new("Recherche des jeux…").font(FontId::new(24.0, gras())));
+                        });
+                        return;
+                    }
                     if self.games.is_empty() {
                         ui.vertical_centered(|ui| {
                             ui.add_space(40.0);
@@ -742,8 +906,23 @@ impl eframe::App for App {
                         return;
                     }
                     if LIBRARY_UNREADABLE.load(Relaxed) && self.games.iter().any(|g| g.store == Store::Steam) {
-                        egui::Frame::new().fill(accent.gamma_multiply(0.22)).corner_radius(10.0).inner_margin(12.0).show(ui, |ui| {
-                            ui.label("Attention : la bibliothèque complète de Steam n'a pas pu être lue (Steam a changé le format de son cache, ou n'a pas fini de démarrer). Seuls les jeux installés sont affichés. Lance Steam, attends qu'il soit prêt, puis F5.");
+                        egui::Frame::new().fill(SURFACE).stroke(egui::Stroke::new(1.0, accent)).corner_radius(10.0).inner_margin(12.0).show(ui, |ui| {
+                            ui.label(RichText::new("La bibliothèque complète de Steam n'a pas pu être lue : seuls les jeux installés sont affichés. Lance Steam, attends qu'il soit prêt, puis appuie sur F5.\nSi ça continue, Steam a changé le format de ses fichiers : il faut une nouvelle version de Vrac.").color(Color32::WHITE));
+                        });
+                    }
+                    if let Some(v) = self.version.clone() {
+                        egui::Frame::new().fill(SURFACE).corner_radius(10.0).inner_margin(12.0).show(ui, |ui| {
+                            ui.horizontal(|ui| {
+                                ui.label(RichText::new(format!("Vrac {v} est disponible (tu as la {}).", env!("CARGO_PKG_VERSION"))).color(Color32::WHITE));
+                                if ui.button("Télécharger").clicked() {
+                                    open_url(DERNIERE);
+                                }
+                                if ui.button("Plus tard").clicked() {
+                                    self.st.version_ignoree = v;
+                                    self.version = None;
+                                    dirty = true;
+                                }
+                            });
                         });
                     }
                     let gap = 16.0;
@@ -783,6 +962,9 @@ impl eframe::App for App {
                         }
                     }
 
+                    if pad_fav {
+                        act = self.sel.map(|s| order[s]).or(vedette).map(|i| (i, Act::Fav));
+                    }
                     let mut k = 0;
                     if blocks.is_empty() {
                         blocks.push(("Aucun jeu à afficher".into(), vec![]));
@@ -796,7 +978,7 @@ impl eframe::App for App {
                                     ui.label(RichText::new(list.len().to_string()).size(16.0).color(DOUX));
                                 }
                                 ui.add_space(14.0);
-                                let sorts = [(2usize, "Temps de jeu"), (1, "Récents"), (0, "A–Z")];
+                                let sorts = [(2usize, "Temps de jeu"), (1, "Récents"), (0, "A–Z"), (3, "Taille")];
                                 let items: Vec<(&str, Option<usize>)> = sorts.iter().map(|s| (s.1, None)).collect();
                                 let on = sorts.iter().position(|s| s.0 == self.st.sort);
                                 if let Some(k) = pill_row(ui, egui::Id::unique("tri"), &items, on, SURFACE, egui::Role::RadioButton) {
@@ -818,7 +1000,26 @@ impl eframe::App for App {
                                     self.filter = filters[k].1;
                                     self.sel = None;
                                 }
+                                if tab == TOUT && q.is_empty() && onglets.len() > 2 {
+                                    let (d, _) = ui.allocate_exact_size(Vec2::new(18.0, 34.0), Sense::hover());
+                                    ui.painter().vline(d.center().x, d.center().y - 10.0..=d.center().y + 10.0, egui::Stroke::new(1.0, Color32::from_white_alpha(40)));
+                                    if let Some(k) = pill_row(ui, egui::Id::unique("groupes"), &[("Par plateforme", None), ("Mélangés", None)], Some(self.st.melange as usize), Color32::TRANSPARENT, egui::Role::RadioButton) {
+                                        self.st.melange = k == 1;
+                                        self.sel = None;
+                                        dirty = true;
+                                    }
+                                }
+                                if q.is_empty() && self.candidats.len() > 1 && icon_pill(ui, draw_dice, "Au hasard").on_hover_text("Propose un jeu installé parmi ceux affichés, sans le lancer").clicked() {
+                                    self.tire_au_sort(ctx);
+                                    self.remonte = true;
+                                }
                             });
+                            if list.is_empty() && !q.is_empty() && self.filter != Filter::All {
+                                ui.label(RichText::new("La recherche ne regarde que le filtre choisi.").color(DOUX));
+                                if ui.button("Chercher dans tous les jeux").clicked() {
+                                    self.filter = Filter::All;
+                                }
+                            }
                             ui.add_space(4.0);
                         } else {
                             ui.add_space(12.0);
@@ -833,7 +1034,7 @@ impl eframe::App for App {
                                 ui.spacing_mut().item_spacing.x = gap;
                                 for &i in row {
                                     let selected = self.sel == Some(k);
-                                    if let Some(a) = self.card(ui, i, w, accent, selected, tab == TOUT) {
+                                    if let Some(a) = self.card(ui, i, w, accent, selected, tab == TOUT && (self.st.melange || !q.is_empty() || title == "Favoris")) {
                                         act = Some((i, a));
                                     }
                                     k += 1;
@@ -862,16 +1063,17 @@ impl eframe::App for App {
             bar_ui.spacing_mut().item_spacing = Vec2::new(10.0, 0.0);
             let dark = SURFACE.gamma_multiply(0.92);
             if page == PAGE_JEUX {
-                let tabs: Vec<(usize, &str)> = [(0, "Steam"), (1, "Epic"), (2, "Autres"), (TOUT, "Tout")].into_iter().filter(|(i, _)| *i == TOUT || counts[*i] > 0).collect();
+                let tabs: Vec<(usize, &str)> = onglets.iter().map(|&n| (n, nom_plateforme(n))).collect();
                 let start = bar_ui.cursor().min;
                 let shape = bar_ui.painter().add(egui::Shape::Noop);
                 bar_ui.add_space(4.0);
                 bar_ui.spacing_mut().item_spacing.x = 2.0;
-                let items: Vec<(&str, Option<usize>)> = tabs.iter().map(|t| (t.1, Some(counts[t.0]))).collect();
+                let items: Vec<(&str, Option<usize>)> = tabs.iter().map(|t| (t.1, (tabs.len() < 5 || inner.width() > 1200.0).then_some(counts[t.0]))).collect();
                 let on = tabs.iter().position(|t| t.0 == tab);
                 if let Some(k) = pill_row(&mut bar_ui, egui::Id::unique("onglets"), &items, on, Color32::TRANSPARENT, egui::Role::Tab) {
                     self.st.tab = tabs[k].0;
                     self.sel = None;
+                    self.query.clear();
                     dirty = true;
                 }
                 bar_ui.add_space(4.0);
@@ -970,6 +1172,7 @@ impl eframe::App for App {
         if rescan {
             if manual {
                 self.missing.clear();
+                self.restart_friends(ctx);
             }
             self.last_scan = time;
             self.rescan(ctx);

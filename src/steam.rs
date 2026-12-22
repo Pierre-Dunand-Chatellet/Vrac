@@ -70,51 +70,116 @@ pub(crate) fn kv(b: &[u8], o: &mut usize, st: Option<&[String]>) -> Option<V> {
     }
 }
 
-pub(crate) fn steam_owned(root: &Path) -> Vec<(u32, String)> {
-    let (Ok(a), Ok(q)) = (fs::read(root.join("appcache/appinfo.vdf")), fs::read(root.join("appcache/packageinfo.vdf"))) else {
-        LIBRARY_UNREADABLE.store(true, Relaxed);
-        return vec![];
+/// Ce que Steam sait d'un jeu : son nom et le chemin de ses images (pochette, grande image, logo).
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) struct Fiche {
+    pub(crate) id: u32,
+    pub(crate) name: String,
+    pub(crate) images: [Option<String>; 3],
+}
+
+fn fiche(id: u32, r: &V) -> Option<Fiche> {
+    let c = r.get("appinfo").unwrap_or(r).get("common")?;
+    if !c.get("type").and_then(V::s)?.eq_ignore_ascii_case("game") {
+        return None;
+    }
+    let img = |k: &str| {
+        let i = c.get("library_assets_full")?.get(k)?.get("image")?;
+        i.get("french").or_else(|| i.get("english"))?.s().filter(|s| !s.contains("..")).map(str::to_string)
     };
-    let r = owned_inner(&a, &q);
+    Some(Fiche { id, name: c.get("name")?.s()?.to_string(), images: [img("library_capsule"), img("library_hero"), img("library_logo")] })
+}
+
+/// Les jeux du compte. Depuis décembre 2026, Steam range ses fiches dans `appcache/appinfo/appinfo_00..ff.vdf` ;
+/// avant, dans le seul fichier `appcache/appinfo.vdf`.
+pub(crate) fn steam_owned(root: &Path) -> Vec<Fiche> {
+    let lis = || {
+        let owned = owned_ids(&fs::read(root.join("appcache/packageinfo.vdf")).ok()?)?;
+        let mut parts: Vec<PathBuf> = fs::read_dir(root.join("appcache/appinfo")).into_iter().flatten().flatten().map(|e| e.path()).filter(|p| p.extension().is_some_and(|x| x == "vdf")).collect();
+        parts.sort();
+        let mut out = if parts.is_empty() {
+            fiches_v29(&fs::read(root.join("appcache/appinfo.vdf")).ok()?, &owned)?
+        } else {
+            // Steam réécrit ces fichiers pendant qu'il tourne : un morceau illisible ne doit pas cacher les autres.
+            // Lus à plusieurs : la première ouverture de 256 fichiers prend plus de 2 s un par un.
+            let owned = &owned;
+            let lis_lot = |lot: &[PathBuf]| lot.iter().filter_map(|p| fiches_v42(&fs::read(p).ok()?, owned)).collect::<Vec<_>>();
+            let lus: Vec<_> = std::thread::scope(|s| {
+                let fils: Vec<_> = parts.chunks(parts.len().div_ceil(8)).map(|lot| s.spawn(move || lis_lot(lot))).collect();
+                fils.into_iter().flat_map(|f| f.join().unwrap_or_default()).collect()
+            });
+            if lus.is_empty() {
+                return None;
+            }
+            lus.into_iter().flatten().collect()
+        };
+        out.sort_by_key(|f| f.id);
+        Some(out)
+    };
+    let r = lis();
     LIBRARY_UNREADABLE.store(r.is_none(), Relaxed);
     r.unwrap_or_default()
 }
-pub(crate) fn owned_inner(a: &[u8], q: &[u8]) -> Option<Vec<(u32, String)>> {
+
+pub(crate) fn fiches_v29(a: &[u8], owned: &HashSet<u32>) -> Option<Vec<Fiche>> {
     if u32le(a, 0)? != 0x0756_4429 {
         return None;
     }
     let st_off = u64::from_le_bytes(a.get(8..16)?.try_into().ok()?) as usize;
-    let n = u32le(a, st_off)? as usize;
-    let mut o = st_off + 4;
-    let mut st = Vec::with_capacity(n);
-    for _ in 0..n {
-        st.push(cstr(a, &mut o)?);
-    }
-    let mut games: HashMap<u32, String> = HashMap::new();
+    let st = chaines(a, st_off.checked_add(4)?, u32le(a, st_off)? as usize)?;
+    let mut out = vec![];
     let mut o = 16;
     loop {
-        let aid = u32le(a, o)?;
-        if aid == 0 {
-            break;
+        let id = u32le(a, o)?;
+        if id == 0 {
+            return Some(out);
         }
         let size = u32le(a, o + 4)? as usize;
         let body = a.get(o + 8..o + 8 + size)?;
-        let mut p = 60;
-        if let Some(r) = kv(body, &mut p, Some(&st)) {
-            let c = r.get("appinfo").unwrap_or(&r).get("common");
-            let ty = c.and_then(|c| c.get("type")).and_then(V::s).unwrap_or("").to_lowercase();
-            if let (true, Some(name)) = (ty == "game", c.and_then(|c| c.get("name")).and_then(V::s)) {
-                games.insert(aid, name.to_string());
-            }
+        if owned.contains(&id) {
+            out.extend(kv(body, &mut 60, Some(&st)).and_then(|r| fiche(id, &r)));
         }
         o += 8 + size;
     }
+}
+
+/// En-tête de 44 octets, index (appid, décalage, taille, longueur du reste, reste), noms des clés,
+/// puis les données : une empreinte SHA-1 (20 octets) et le contenu de chaque fiche.
+pub(crate) fn fiches_v42(b: &[u8], owned: &HashSet<u32>) -> Option<Vec<Fiche>> {
+    if u32le(b, 0)? != 0x0756_442A {
+        return None;
+    }
+    let (n, index, nb, longueur) = (u32le(b, 16)?, u32le(b, 20)? as usize, u32le(b, 24)? as usize, u32le(b, 28)? as usize);
+    let table = 44 + index;
+    let st = chaines(b, table, nb)?;
+    let data = b.get(table + longueur..)?;
+    let (mut o, mut out) = (44, vec![]);
+    for _ in 0..n {
+        let (id, debut, taille, reste) = (u32le(b, o)?, u32le(b, o + 4)? as usize, u32le(b, o + 8)? as usize, u32le(b, o + 12)? as usize);
+        o += 16 + reste;
+        if owned.contains(&id) {
+            let corps = data.get(debut + 20..debut + taille);
+            out.extend(corps.and_then(|c| kv(c, &mut 0, Some(&st))).and_then(|r| fiche(id, &r)));
+        }
+    }
+    Some(out)
+}
+
+fn chaines(b: &[u8], mut o: usize, n: usize) -> Option<Vec<String>> {
+    let mut st = Vec::with_capacity(n.min(b.len()));
+    for _ in 0..n {
+        st.push(cstr(b, &mut o)?);
+    }
+    Some(st)
+}
+
+pub(crate) fn owned_ids(q: &[u8]) -> Option<HashSet<u32>> {
     let mut owned = HashSet::new();
     let mut o = 8;
     loop {
         let pid = u32le(q, o)?;
         if pid == u32::MAX {
-            break;
+            return Some(owned);
         }
         o += 4 + 20 + 4 + 8;
         let d = kv(q, &mut o, None)?;
@@ -122,9 +187,13 @@ pub(crate) fn owned_inner(a: &[u8], q: &[u8]) -> Option<Vec<(u32, String)>> {
             owned.extend(ids.iter().filter_map(|(_, v)| v.n()).map(|n| n as u32));
         }
     }
-    let mut out: Vec<_> = games.into_iter().filter(|(id, _)| owned.contains(id)).collect();
-    out.sort();
-    Some(out)
+}
+
+/// `StateFlags` d'un manifeste : (jouable, mise à jour en attente). C'est une somme de drapeaux :
+/// 4 installé, 2 mise à jour demandée, 64 en cours d'exécution, 256/512/1024 mise à jour en cours ou en pause.
+pub(crate) fn etat(flags: u32) -> (bool, bool) {
+    let installe = flags & 4 != 0;
+    (installe, installe && flags & (2 | 256 | 512 | 1024) != 0)
 }
 
 pub(crate) fn quoted(line: &str) -> Vec<String> {
@@ -203,26 +272,32 @@ pub(crate) fn folder_image(dir: &Path) -> Option<PathBuf> {
     best.map(|b| b.1)
 }
 
-pub(crate) fn steam_covers(root: &Path, id: &str, dir: Option<&Path>) -> Vec<Src> {
-    let cdn = |f: &str| format!("https://cdn.cloudflare.steamstatic.com/steam/apps/{id}/{f}");
-    let cache = |n: &'static str| Src::Cache(root.to_path_buf(), id.to_string(), n);
-    let mut v = vec![cache("library_600x900.jpg")];
-    v.push(Src::Url(cdn("library_600x900.jpg"), format!("steam_{id}_p.jpg")));
-    v.extend(dir.map(|d| Src::Dir(d.to_path_buf())));
-    v.extend([cache("header.jpg"), cache("library_header.jpg")]);
-    v.push(Src::Url(cdn("header.jpg"), format!("steam_{id}_h.jpg")));
-    v.extend(steam_hero(root, id));
+fn cdn(id: &str, f: &str) -> String {
+    format!("https://shared.steamstatic.com/store_item_assets/steam/apps/{id}/{f}")
+}
+
+/// L'image citée par la fiche du jeu, sinon l'ancien nom, le même pour tous les jeux.
+fn du_cdn(id: &str, img: Option<&String>, ancien: &str, nom: &str) -> Vec<Src> {
+    let ext = ancien.rsplit('.').next().unwrap_or("jpg");
+    let mut v: Vec<Src> = img.filter(|i| *i != ancien).map(|i| Src::Url(cdn(id, i), format!("steam_{id}_{nom}2.{ext}"))).into_iter().collect();
+    v.push(Src::Url(cdn(id, ancien), format!("steam_{id}_{nom}.{ext}")));
     v
 }
 
-pub(crate) fn steam_hero(root: &Path, id: &str) -> Vec<Src> {
-    let url = format!("https://cdn.cloudflare.steamstatic.com/steam/apps/{id}/library_hero.jpg");
-    vec![Src::Cache(root.to_path_buf(), id.to_string(), "library_hero.jpg"), Src::Url(url, format!("steam_{id}_hero.jpg"))]
-}
-
-pub(crate) fn steam_logo(root: &Path, id: &str) -> Vec<Src> {
-    let url = format!("https://cdn.cloudflare.steamstatic.com/steam/apps/{id}/logo.png");
-    vec![Src::Cache(root.to_path_buf(), id.to_string(), "logo.png"), Src::Url(url, format!("steam_{id}_logo.png"))]
+/// (pochette, grande image, logo)
+pub(crate) fn steam_images(root: &Path, id: &str, dir: Option<&Path>, images: &[Option<String>; 3]) -> [Vec<Src>; 3] {
+    let cache = |n: &'static str| Src::Cache(root.to_path_buf(), id.to_string(), n);
+    let mut hero = vec![cache("library_hero.jpg")];
+    hero.extend(du_cdn(id, images[1].as_ref(), "library_hero.jpg", "hero"));
+    let mut logo = vec![cache("logo.png")];
+    logo.extend(du_cdn(id, images[2].as_ref(), "logo.png", "logo"));
+    let mut v = vec![cache("library_600x900.jpg"), cache("library_capsule.jpg")];
+    v.extend(du_cdn(id, images[0].as_ref(), "library_600x900.jpg", "p"));
+    v.extend(dir.map(|d| Src::Dir(d.to_path_buf())));
+    v.extend([cache("header.jpg"), cache("library_header.jpg")]);
+    v.push(Src::Url(cdn(id, "header.jpg"), format!("steam_{id}_h.jpg")));
+    v.extend(hero.iter().cloned());
+    [v, hero, logo]
 }
 
 pub(crate) fn steam_user(root: &Path) -> Option<(String, String)> {
@@ -297,6 +372,8 @@ pub(crate) fn parse_playtime(t: &str, out: &mut HashMap<String, (u32, u64)>) {
 pub(crate) fn scan_steam() -> Vec<Game> {
     let Some(root) = steam_root() else { return vec![] };
     let played = steam_playtime(&root);
+    let fiches = steam_owned(&root);
+    let aucune = [None, None, None];
     let mut libs = vec![];
     if let Ok(t) = fs::read_to_string(root.join("steamapps/libraryfolders.vdf")) {
         for l in t.lines() {
@@ -341,19 +418,23 @@ pub(crate) fn scan_steam() -> Vec<Game> {
             }
             let folder = lib.join("steamapps").join("common").join(&dir);
             let (pt, lp) = played.get(&id).copied().unwrap_or((0, 0));
+            let images = id.parse().ok().and_then(|n: u32| fiches.iter().find(|f| f.id == n)).map_or(&aucune, |f| &f.images);
+            let [covers, hero, logo] = steam_images(&root, &id, Some(&folder), images);
+            let (installed, update) = etat(flags);
             out.insert(
                 format!("steam:{id}"),
                 Game {
                     id: format!("steam:{id}"),
-                    covers: steam_covers(&root, &id, Some(&folder)),
-                    hero: steam_hero(&root, &id),
-                    logo: steam_logo(&root, &id),
+                    covers,
+                    hero,
+                    logo,
                     launch_url: format!("steam://rungameid/{id}"),
                     install_url: format!("steam://install/{id}"),
                     name,
                     store: Store::Steam,
-                    installed: true,
-                    update: flags != 4,
+                    installed,
+                    update,
+                    downloading: !installed,
                     last_played: last.max(lp),
                     playtime: pt,
                     dir: Some(folder),
@@ -363,20 +444,21 @@ pub(crate) fn scan_steam() -> Vec<Game> {
         }
     }
     let skip = ["Test Server", "Dedicated Server", "Playtest", "SDK"];
-    for (aid, name) in steam_owned(&root) {
+    for Fiche { id: aid, name, images } in fiches {
         let key = format!("steam:{aid}");
         if aid == 480 || out.contains_key(&key) || skip.iter().any(|s| name.contains(s)) {
             continue;
         }
         let id = aid.to_string();
         let (pt, lp) = played.get(&id).copied().unwrap_or((0, 0));
+        let [covers, hero, logo] = steam_images(&root, &id, None, &images);
         out.insert(
             key.clone(),
             Game {
                 id: key,
-                covers: steam_covers(&root, &id, None),
-                hero: steam_hero(&root, &id),
-                logo: steam_logo(&root, &id),
+                covers,
+                hero,
+                logo,
                 launch_url: format!("steam://rungameid/{id}"),
                 install_url: format!("steam://install/{id}"),
                 name,

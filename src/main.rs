@@ -1,27 +1,37 @@
 #![cfg_attr(windows, windows_subsystem = "windows")]
 mod amis;
 mod app;
+mod boutiques;
 mod cartes;
 mod dessin;
 mod epic;
+#[cfg(feature = "essais")]
+mod essais;
 mod images;
 mod jeux;
+mod manette;
 mod modele;
 mod pages;
 mod plat;
+mod recherche;
 mod steam;
+mod version;
 mod vue_amis;
 #[cfg(test)]
 mod tests;
 
 use amis::*;
 use app::*;
+use boutiques::*;
 use dessin::*;
 use epic::*;
 use images::*;
 use jeux::*;
+use manette::*;
 use modele::*;
+use recherche::*;
 use steam::*;
+use version::*;
 use eframe::egui::{self, Align, Color32, ColorImage, FontId, Layout, RichText, Sense, TextureHandle, Vec2};
 use serde::{Deserialize, Serialize};
 use std::{
@@ -38,6 +48,8 @@ use std::{
 
 fn main() -> eframe::Result {
     plat::reprend_lanceur();
+    // Gardé jusqu'à la fin : une deuxième fenêtre écraserait les réglages de la première.
+    let Some(_seul) = plat::seule_instance() else { return Ok(()) };
     let st = load_state();
     let [w, h] = st.win.unwrap_or([1100.0, 720.0]);
     // Windows : 140 px de plus pour les boutons ─ ☐ ✕ de la barre du haut, sinon la recherche recouvre les onglets.
@@ -51,6 +63,10 @@ fn main() -> eframe::Result {
         .with_decorations(!cfg!(windows))
         // Toujours transparente : le réglage « Effets visuels » s'applique sans redémarrer.
         .with_transparent(true);
+    // « x,y » : ouvre la fenêtre à cet endroit, sans la mettre au premier plan (essais sur un autre écran).
+    if let Some((x, y)) = std::env::var("VRAC_FENETRE").ok().and_then(|v| v.split_once(',').and_then(|(x, y)| Some((x.parse().ok()?, y.parse().ok()?)))) {
+        viewport = viewport.with_position([x, y]).with_active(false).with_maximized(false);
+    }
     if let Ok(img) = image::load_from_memory(include_bytes!("../assets/icon256.png")) {
         let rgba = img.to_rgba8();
         viewport = viewport.with_icon(egui::IconData { width: rgba.width(), height: rgba.height(), rgba: rgba.into_raw() });

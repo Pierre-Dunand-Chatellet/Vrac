@@ -28,14 +28,36 @@ pub(crate) const BARRE: Color32 = Color32::from_rgb(0x0a, 0x0b, 0x0d);
 pub(crate) const GRIS_SUR_BLANC: Color32 = Color32::from_rgb(0x5b, 0x5f, 0x68);
 pub(crate) const EN_LIGNE: Color32 = Color32::from_rgb(0x57, 0xcb, 0xde);
 pub(crate) const EN_JEU: Color32 = Color32::from_rgb(0x90, 0xd4, 0x4f);
-pub(crate) const TEX_W: u32 = 200;
-pub(crate) const TEX_H: u32 = 300;
+pub(crate) const TEX_W: u32 = 300;
+pub(crate) const TEX_H: u32 = 450;
+
+/// Numéros des onglets, gardés dans state.json : ne jamais les changer.
+pub(crate) const TOUT: usize = 3;
+pub(crate) const PLATEFORMES: [(usize, &str); 6] = [(0, "Steam"), (1, "Epic"), (4, "GOG"), (5, "EA"), (6, "Ubisoft"), (2, "Autres")];
+
+pub(crate) fn nom_plateforme(n: usize) -> &'static str {
+    PLATEFORMES.iter().find(|p| p.0 == n).map_or("Tout", |p| p.1)
+}
+
+/// L'ordre choisi, sans doublon ni numéro inconnu, complété par les plateformes qui manquent.
+pub(crate) fn ordre_plateformes(choix: &[usize]) -> Vec<usize> {
+    let mut v: Vec<usize> = vec![];
+    for n in choix.iter().copied().chain(PLATEFORMES.iter().map(|p| p.0)) {
+        if PLATEFORMES.iter().any(|p| p.0 == n) && !v.contains(&n) {
+            v.push(n);
+        }
+    }
+    v
+}
 
 #[derive(Clone, Copy, PartialEq, Default)]
 pub(crate) enum Store {
     #[default]
     Steam,
     Epic,
+    Gog,
+    Ea,
+    Ubisoft,
     Other,
 }
 
@@ -57,6 +79,8 @@ pub(crate) enum Act {
     StorePage,
     Uninstall,
     Cover,
+    /// Un autre jeu au hasard (bandeau).
+    Autre,
     CoverReset,
 }
 
@@ -89,6 +113,8 @@ pub(crate) enum Src {
     File(PathBuf),
     Dir(PathBuf),
     Cache(PathBuf, String, &'static str),
+    /// Une adresse d'image à lire dans une réponse JSON : (adresse, chemin dans le JSON, nom en cache).
+    Json(String, &'static str, String),
     Url(String, String),
 }
 
@@ -99,6 +125,8 @@ pub(crate) struct Game {
     pub(crate) store: Store,
     pub(crate) installed: bool,
     pub(crate) update: bool,
+    /// Premier téléchargement pas fini : le jeu n'est pas encore jouable.
+    pub(crate) downloading: bool,
     pub(crate) launch_url: String,
     pub(crate) install_url: String,
     pub(crate) covers: Vec<Src>,
@@ -116,6 +144,9 @@ impl Game {
             Store::Steam => 0,
             Store::Epic => 1,
             Store::Other => 2,
+            Store::Gog => 4,
+            Store::Ea => 5,
+            Store::Ubisoft => 6,
         }
     }
 }
@@ -147,17 +178,43 @@ pub(crate) struct State {
     pub(crate) effects: bool,
     /// 0 : presque opaque, 1 : très transparent.
     pub(crate) transparence: f32,
+    /// Ordre des plateformes (onglets et blocs de « Tout »).
+    pub(crate) plateformes: Vec<usize>,
+    pub(crate) plateformes_cachees: HashSet<usize>,
+    /// « Tout » : une seule liste au lieu d'un bloc par plateforme.
+    pub(crate) melange: bool,
+    pub(crate) amis_epingles: HashSet<u64>,
+    /// Statut des amis sans clé, lu sur leur page publique Steam.
+    pub(crate) amis_statut: bool,
+    pub(crate) amis_annonce: bool,
+    pub(crate) nouvelle_version: bool,
+    /// Version dont on a déjà dit « Plus tard ».
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub(crate) version_ignoree: String,
 }
 impl Default for State {
     fn default() -> Self {
-        State { favs: HashSet::new(), last: HashMap::new(), accent: 0, couleur: None, card_w: 170.0, page: 0, tab: 0, sort: 2, hidden: HashSet::new(), on_launch: 0, win: None, maximized: false, custom: vec![], api_key: String::new(), motion: Some(0), effects: true, transparence: 0.5 }
+        State { favs: HashSet::new(), last: HashMap::new(), accent: 0, couleur: None, card_w: 170.0, page: 0, tab: 0, sort: 2, hidden: HashSet::new(), on_launch: 0, win: None, maximized: false, custom: vec![], api_key: String::new(), motion: Some(0), effects: true, transparence: 0.5, plateformes: ordre_plateformes(&[]), plateformes_cachees: HashSet::new(), melange: false, amis_epingles: HashSet::new(), amis_statut: true, amis_annonce: true, nouvelle_version: true, version_ignoree: String::new() }
     }
 }
 pub(crate) fn state_path() -> PathBuf {
     plat::config_dir().join("state.json")
 }
 pub(crate) fn load_state() -> State {
-    fs::read_to_string(state_path()).ok().and_then(|s| serde_json::from_str(&s).ok()).unwrap_or_default()
+    load_state_from(&state_path())
+}
+/// Fichier abîmé : on le met de côté (`.abime`) et on repart de la dernière copie saine (`.bak`).
+pub(crate) fn load_state_from(p: &Path) -> State {
+    let lis = |p: &Path| fs::read(p).ok().and_then(|s| serde_json::from_slice::<State>(&s).ok());
+    let bak = p.with_extension("json.bak");
+    if let Some(s) = lis(p) {
+        let _ = fs::copy(p, &bak);
+        return s;
+    }
+    if p.exists() {
+        let _ = fs::rename(p, p.with_extension("json.abime"));
+    }
+    lis(&bak).unwrap_or_default()
 }
 pub(crate) fn save_state(s: &State) {
     let p = state_path();

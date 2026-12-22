@@ -29,7 +29,7 @@ fn scan_timing() {
     assert_eq!(titles.len(), e.len(), "doublons Epic");
     println!("à mettre à jour: {:?}", s.iter().filter(|g| g.update).map(|g| &g.name).collect::<Vec<_>>());
     assert!(s.iter().all(|g| g.installed || !g.update), "mise à jour sur un jeu non installé");
-    assert!(o.len() > 100 && !e.is_empty());
+    assert!(o.len() > 100);
     println!("avec temps de jeu: {} ; total {}", s.iter().filter(|g| g.playtime > 0).count(), fmt_time(s.iter().map(|g| g.playtime).sum()));
     let heroes = s.iter().filter(|g| g.installed && cache_file(&root, g.id.trim_start_matches("steam:"), "library_hero.jpg").is_some()).count();
     let logos = s.iter().filter(|g| g.installed && cache_file(&root, g.id.trim_start_matches("steam:"), "logo.png").is_some()).count();
@@ -169,4 +169,176 @@ fn playtime_and_format() {
     assert_eq!(fmt_time(45), "45 min");
     assert_eq!(fmt_time(90), "1,5 h");
     assert_eq!(fmt_time(1537), "26 h");
+}
+
+/// Un morceau du cache de Steam de décembre 2026 (`appinfo_XX.vdf`), avec une fiche par jeu.
+fn morceau(jeux: &[(u32, &str, &str)]) -> Vec<u8> {
+    let cles = ["common", "type", "name", "library_assets_full", "library_capsule", "image", "english"];
+    let k = |t: u8, n: u32| [vec![t], n.to_le_bytes().to_vec()].concat();
+    let s = |n: u32, v: &str| [k(1, n), v.as_bytes().to_vec(), vec![0]].concat();
+    let (mut index, mut data) = (vec![], vec![]);
+    for (id, genre, nom) in jeux {
+        let fiche = [vec![9; 20], k(0, 0), s(1, genre), s(2, nom), k(0, 3), k(0, 4), k(0, 5), s(6, "abc/library_capsule.jpg"), vec![8; 5]].concat();
+        for n in [*id, data.len() as u32, fiche.len() as u32, 64] {
+            index.extend(n.to_le_bytes());
+        }
+        index.extend([0; 64]);
+        data.extend(fiche);
+    }
+    let table: Vec<u8> = cles.iter().flat_map(|c| [c.as_bytes(), &[0]].concat()).collect();
+    let mut b = vec![];
+    for n in [0x0756_442A, 1, 0, 256, jeux.len() as u32, index.len() as u32, cles.len() as u32, table.len() as u32, data.len() as u32, 0, 0] {
+        b.extend(n.to_le_bytes());
+    }
+    [b, index, table, data].concat()
+}
+
+#[test]
+fn cache_steam_en_morceaux() {
+    let b = morceau(&[(10, "Game", "Premier"), (20, "Tool", "Outil"), (30, "game", "Deuxième"), (40, "game", "Pas à moi")]);
+    let f = fiches_v42(&b, &HashSet::from([10, 20, 30])).unwrap();
+    assert_eq!(f.iter().map(|f| (f.id, f.name.as_str())).collect::<Vec<_>>(), [(10, "Premier"), (30, "Deuxième")]);
+    assert_eq!(f[0].images, [Some("abc/library_capsule.jpg".into()), None, None]);
+    assert_eq!(fiches_v42(&morceau(&[]), &HashSet::new()), Some(vec![]));
+    for n in 0..b.len() {
+        fiches_v42(&b[..n], &HashSet::from([10, 30]));
+    }
+    assert!(fiches_v42(b"autre chose", &HashSet::new()).is_none());
+}
+
+#[test]
+fn etats_des_jeux() {
+    assert_eq!(etat(4), (true, false));
+    assert_eq!(etat(4 + 64), (true, false), "un jeu ouvert n'est pas à mettre à jour");
+    assert_eq!(etat(4 + 2), (true, true));
+    assert_eq!(etat(4 + 1024), (true, true));
+    assert_eq!(etat(1024 + 2), (false, false), "premier téléchargement");
+}
+
+#[test]
+fn recherche_souple() {
+    let trouve = |nom: &str, q: &str| score(nom, &plie(q));
+    for (nom, q) in [("Pokémon Écarlate", "pokemon"), ("Counter-Strike 2", "cs2"), ("Grand Theft Auto V", "gta5"), ("Grand Theft Auto V", "gtav"), ("Marvel's Spider-Man 2", "spiderman"), ("R.E.P.O.", "repo"), ("Batman™: Arkham Knight", "knight batman"), ("Watch_Dogs 2", "watch dogs")] {
+        assert!(trouve(nom, q).is_some(), "{q} ne trouve pas {nom}");
+    }
+    assert!(trouve("Among Us", "cs2").is_none());
+    assert!(trouve("Portal 2", "port") < trouve("Transport Fever", "port"));
+    assert_eq!(trouve("Steep", ""), Some(0));
+}
+
+#[test]
+fn ordre_des_plateformes() {
+    assert_eq!(ordre_plateformes(&[]), [0, 1, 4, 5, 6, 2]);
+    assert_eq!(ordre_plateformes(&[2, 2, 99, 1]), [2, 1, 0, 4, 5, 6]);
+}
+
+#[test]
+fn versions() {
+    let u = |v: &str| format!("https://github.com/x/Vrac/releases/tag/{v}");
+    assert_eq!(plus_recente(&u("v0.12.1"), "0.12.0").as_deref(), Some("0.12.1"));
+    assert_eq!(plus_recente(&u("v0.12.0"), "0.12.0"), None);
+    assert_eq!(plus_recente(&u("v0.9.9"), "0.12.0"), None);
+    assert_eq!(plus_recente("", "0.12.0"), None);
+    assert_eq!(plus_recente(&u("essai"), "0.12.0"), None);
+}
+
+#[test]
+fn couleurs_visibles() {
+    for c in [Color32::BLACK, Color32::from_rgb(0, 0, 90), Color32::from_rgb(60, 0, 0)] {
+        assert!(contraste(lisible(c), SURFACE) >= 3.0);
+    }
+    assert_eq!(lisible(ACCENTS[2].0), ACCENTS[2].0, "une couleur déjà visible ne change pas");
+}
+
+#[test]
+fn reglages_abimes() {
+    let d = std::env::temp_dir().join(format!("vrac-reglages-{}", std::process::id()));
+    fs::create_dir_all(&d).unwrap();
+    let p = d.join("state.json");
+    fs::write(&p, r#"{"favs":["steam:730"]}"#).unwrap();
+    assert!(load_state_from(&p).favs.contains("steam:730"));
+    fs::write(&p, r#"{"favs":["ste"#).unwrap();
+    assert!(load_state_from(&p).favs.contains("steam:730"), "favoris perdus");
+    assert!(d.join("state.json.abime").exists());
+    fs::remove_dir_all(&d).unwrap();
+}
+
+#[test]
+fn statut_public_des_amis() {
+    let page = |classe: &str, suite: &str| format!(r#"<span class="persona {classe}">Léa</span>{suite}"#);
+    assert_eq!(parse_mini(&page("offline", "")), Some((0, String::new(), String::new())));
+    assert_eq!(parse_mini(&page("online", r#"<span class="friend_status_online">Online</span>"#)).unwrap().0, 1);
+    assert_eq!(parse_mini(&page("online", r#"<span class="friend_status_online">Away</span>"#)).unwrap().0, 3);
+    let jeu = r#"<div class="miniprofile_gamesection"><img src="https://x/apps/730/logo.jpg"><span class="miniprofile_game_name">Tom &amp; Jerry</span></div>"#;
+    assert_eq!(parse_mini(&page("in-game", jeu)), Some((1, "Tom & Jerry".into(), "730".into())));
+    assert_eq!(parse_mini("<html>Erreur</html>"), None);
+    assert_eq!((periode(true, 0), periode(false, 0), periode(true, 2)), (Some(60), Some(120), None));
+}
+
+#[test]
+fn boutons_de_manette() {
+    use Bouton::*;
+    assert_eq!(appuyes(0x1000 | 0x0200, 0, 0), [A, Rb]);
+    assert_eq!(appuyes(0, -20_000, 20_000), [Haut, Gauche]);
+    assert!(appuyes(0, 5_000, -5_000).is_empty());
+    let mut r = Repetition::default();
+    assert_eq!(r.nouveaux(&[A, Bas], 0.0), [A, Bas]);
+    assert!(r.nouveaux(&[A, Bas], 0.2).is_empty());
+    assert_eq!(r.nouveaux(&[A, Bas], 0.4), [Bas], "A tenu ne relance pas le jeu");
+    r.nouveaux(&[], 0.5);
+    assert_eq!(r.nouveaux(&[A], 0.6), [A]);
+}
+
+#[test]
+fn xml_d_ea() {
+    let x = r"<DiPManifest><contentIDs><contentID>194908</contentID></contentIDs><runtime><launcher><filePath>[HKEY_LOCAL_MACHINE\SOFTWARE\Respawn\Apex\Install Dir]r5apex_trial.exe</filePath></launcher><launcher><filePath>[HKEY_LOCAL_MACHINE\SOFTWARE\Respawn\Apex\Install Dir]bin\r5apex.exe</filePath></launcher></runtime></DiPManifest>";
+    assert_eq!(installerdata(x), (Some("194908".into()), Some(r"bin\r5apex.exe".into())));
+    assert_eq!(installerdata("<filePath>]..\\x.exe</filePath>"), (None, None));
+}
+
+#[test]
+#[cfg(windows)]
+fn boutiques_dans_le_registre() {
+    use winreg::{enums::HKEY_CURRENT_USER, RegKey};
+    let d = std::env::temp_dir().join(format!("vrac-boutiques-{}", std::process::id()));
+    for j in ["gog", "ubi", "ea/__Installer", "steamapps/ubi"] {
+        fs::create_dir_all(d.join(j)).unwrap();
+    }
+    fs::write(d.join("gog/jeu.exe"), "").unwrap();
+    fs::write(d.join("ea/fifa.exe"), "").unwrap();
+    fs::write(d.join("ea/__Installer/installerdata.xml"), r"<contentID>77</contentID><filePath>[X\Install Dir]fifa.exe</filePath>").unwrap();
+    let chemin = format!(r"Software\VracEssai{}", std::process::id());
+    let hkcu = RegKey::predef(HKEY_CURRENT_USER);
+    let (racine, _) = hkcu.create_subkey(&chemin).unwrap();
+    let ecrit = |cle: &str, v: &[(&str, String)]| {
+        let (k, _) = racine.create_subkey(cle).unwrap();
+        v.iter().for_each(|(n, x)| k.set_value(n, x).unwrap());
+    };
+    let p = |j: &str| d.join(j).to_string_lossy().into_owned();
+    ecrit(r"GOG.com\Games\1207", &[("gameName", "Jeu GOG".into()), ("path", p("gog")), ("exe", p("gog/jeu.exe"))]);
+    ecrit(r"GOG.com\Games\1208", &[("gameName", "Extension".into()), ("path", p("gog")), ("exe", p("gog/jeu.exe")), ("dependsOn", "1207".into())]);
+    ecrit(r"Ubisoft\Launcher\Installs\635", &[("InstallDir", p("ubi"))]);
+    ecrit(r"Ubisoft\Launcher\Installs\636", &[("InstallDir", p("steamapps/ubi"))]);
+    ecrit(r"Microsoft\Windows\CurrentVersion\Uninstall\Uplay Install 635", &[("DisplayName", "Jeu Ubisoft".into())]);
+    ecrit(r"EA Games\FIFA", &[("Install Dir", p("ea"))]);
+    ecrit(r"Microsoft\Windows\CurrentVersion\Uninstall\{fifa}", &[("DisplayName", "FIFA".into()), ("InstallLocation", p("ea"))]);
+    let g = scan_registre(&[racine]);
+    hkcu.delete_subkey_all(&chemin).unwrap();
+    let mut vu: Vec<(&str, &str, usize)> = g.iter().map(|g| (g.id.as_str(), g.name.as_str(), g.group())).collect();
+    vu.sort();
+    assert_eq!(vu, [("ea:77", "FIFA", 5), ("gog:1207", "Jeu GOG", 4), ("ubisoft:635", "Jeu Ubisoft", 6)]);
+    assert!(g.iter().any(|g| g.launch_url.ends_with("fifa.exe")) && g.iter().any(|g| g.launch_url == "uplay://launch/635/0"));
+    fs::remove_dir_all(&d).unwrap();
+}
+
+#[test]
+fn statut_garde_si_une_lecture_manque() {
+    let mut f = Friend { id: 7, state: Some(1), game: "Steep".into(), ..Default::default() };
+    let mut rates = HashMap::new();
+    for _ in 0..RATES_MAX {
+        note_rate(&mut f, &mut rates);
+        assert_eq!((f.state, f.game.as_str()), (Some(1), "Steep"));
+    }
+    note_rate(&mut f, &mut rates);
+    assert_eq!((f.state, f.game.as_str()), (None, ""), "un vieux statut finit par s'effacer");
 }

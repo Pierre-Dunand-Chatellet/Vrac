@@ -44,6 +44,7 @@ pub(crate) fn scan_other(custom: &[(String, String)]) -> Vec<Game> {
 pub(crate) fn scan_all(custom: &[(String, String)]) -> Vec<Game> {
     let mut g = scan_steam();
     g.extend(scan_epic());
+    g.extend(scan_boutiques());
     g.extend(scan_other(custom));
     g
 }

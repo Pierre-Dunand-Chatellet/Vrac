@@ -173,12 +173,12 @@ impl App {
                 if resp.on_hover_text(nom).clicked() {
                     self.st.accent = i;
                     self.st.couleur = None;
-                    apply_theme(ui.ctx(), c);
+                    apply_theme(ui.ctx(), lisible(c));
                     *dirty = true;
                 }
             }
             ui.add_space(8.0);
-            let c = accent_of(&self.st).to_array();
+            let c = couleur_choisie(&self.st).to_array();
             let mut c3 = [c[0], c[1], c[2]];
             let resp = egui::color_picker::color_edit_button_srgb(ui, &mut c3);
             if self.st.couleur.is_some() {
@@ -237,6 +237,53 @@ impl App {
         };
         ui.label(RichText::new(format!("{fond_txt} Douces : glissements et fondus de 0,1 à 0,26 s. Réduites : fondus seulement, rien ne bouge. Aucune : tout change d'un coup. Au clavier, seule la flèche de F5 est animée. « Comme {} » suit {}.", plat::OS, plat::REGLAGE_ANIMATIONS)).size(12.5).color(gray));
 
+        if self.st.couleur.is_some() && lisible(couleur_choisie(&self.st)) != couleur_choisie(&self.st) {
+            ui.label(RichText::new("Cette couleur est trop sombre pour le fond : Vrac l'éclaircit un peu pour qu'elle reste visible.").size(12.5).color(gray));
+        }
+
+        title(ui, "Plateformes");
+        ui.label(RichText::new("L'ordre des onglets et des blocs de « Tout ». Une plateforme décochée disparaît de Vrac, ses jeux restent sur le PC.").color(gray));
+        ui.add_space(4.0);
+        let mut nb = [0usize; 7];
+        self.games.iter().for_each(|g| nb[g.group()] += 1);
+        // Les plateformes sans jeu ne sont pas montrées, mais gardent leur place.
+        let visibles: Vec<usize> = (0..self.st.plateformes.len()).filter(|&i| nb[self.st.plateformes[i]] > 0).collect();
+        let mut echange = None;
+        for (k, &i) in visibles.iter().enumerate() {
+            let n = self.st.plateformes[i];
+            ui.horizontal(|ui| {
+                for (haut, voisin) in [(true, k.checked_sub(1)), (false, Some(k + 1))] {
+                    let voisin = voisin.and_then(|v| visibles.get(v).copied());
+                    let (r, resp) = ui.allocate_exact_size(Vec2::splat(28.0), if voisin.is_some() { Sense::click() } else { Sense::hover() });
+                    let label = format!("{} : {}", nom_plateforme(n), if haut { "monter" } else { "descendre" });
+                    resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, voisin.is_some(), &label));
+                    if voisin.is_some() && resp.hovered() {
+                        ui.painter().rect_filled(r, 8.0, Color32::from_white_alpha(20));
+                    }
+                    let col = if voisin.is_some() { Color32::WHITE } else { Color32::from_white_alpha(40) };
+                    let s = if haut { -1.0 } else { 1.0 };
+                    let c = r.center();
+                    ui.painter().line(vec![c + Vec2::new(-5.0, -2.5 * s), c + Vec2::new(0.0, 2.5 * s), c + Vec2::new(5.0, -2.5 * s)], egui::Stroke::new(2.0, col));
+                    if resp.clicked() {
+                        echange = voisin.map(|v| (i, v));
+                    }
+                }
+                let mut on = !self.st.plateformes_cachees.contains(&n);
+                if ui.checkbox(&mut on, format!("{} ({})", nom_plateforme(n), nb[n])).changed() {
+                    if on {
+                        self.st.plateformes_cachees.remove(&n);
+                    } else {
+                        self.st.plateformes_cachees.insert(n);
+                    }
+                    *dirty = true;
+                }
+            });
+        }
+        if let Some((a, b)) = echange {
+            self.st.plateformes.swap(a, b);
+            *dirty = true;
+        }
+
         title(ui, "Jeux");
         ui.horizontal(|ui| {
             ui.label(format!("Jeux masqués : {}", self.st.hidden.len()));
@@ -267,7 +314,14 @@ impl App {
         }
 
         title(ui, "Amis Steam");
-        ui.label(RichText::new("Les amis et leurs avatars viennent des fichiers de Steam sur ce PC, sans clé. Pour voir qui est en ligne et à quoi il joue, il faut une clé d'API Web Steam (facultative).").color(gray));
+        ui.label(RichText::new("Les amis et leurs avatars viennent des fichiers de Steam sur ce PC. Sans clé, leur statut est lu sur leur page publique Steam : rien pour un profil privé. Une clé d'API Web Steam (facultative) donne la vraie liste d'amis et un statut plus fréquent.").color(gray));
+        ui.add_space(4.0);
+        if ui.checkbox(&mut self.st.amis_statut, "Montrer qui est en ligne, même sans clé").changed() {
+            *dirty = true;
+            let ctx = ui.ctx().clone();
+            self.restart_friends(&ctx);
+        }
+        *dirty |= ui.checkbox(&mut self.st.amis_annonce, "Prévenir dans Vrac quand un ami lance un jeu").changed();
         ui.add_space(4.0);
         let mut apply = false;
         ui.horizontal(|ui| {
@@ -308,10 +362,19 @@ impl App {
         let status = match (&self.friends_err, self.friends_live, self.api_key.is_empty()) {
             (Some(e), _, _) => (false, e.clone()),
             (None, true, _) => (true, format!("{} amis, statut à jour", self.friends.len())),
+            (None, false, true) if self.st.amis_statut => (true, format!("{} amis lus dans Steam, statut en cours de lecture", self.friends.len())),
             (None, false, true) => (true, format!("{} amis lus dans Steam, sans statut", self.friends.len())),
             (None, false, false) => (true, "Vérification de la clé…".to_string()),
         };
         ui.label(RichText::new(format!("{}  {}", if status.0 { "OK " } else { "Non" }, status.1)).color(if status.0 { Color32::from_rgb(0x4a, 0xde, 0x80) } else { accent }));
+
+        title(ui, "Nouvelle version");
+        *dirty |= ui.checkbox(&mut self.st.nouvelle_version, "Vérifier sur GitHub au démarrage").changed();
+        if let Some(v) = &self.version {
+            if ui.link(format!("Télécharger Vrac {v}")).clicked() {
+                open_url(DERNIERE);
+            }
+        }
 
         title(ui, "Diagnostic");
         for (ok, t) in &self.diag {
@@ -320,6 +383,9 @@ impl App {
         ui.label(RichText::new("Epic : la liste « à installer » vient du cache du lanceur Epic, pas de ta vraie bibliothèque : elle peut contenir des jeux que tu n'as pas.").color(gray));
         ui.add_space(10.0);
         ui.label(RichText::new("Clavier : flèches pour choisir, Entrée pour lancer, tape du texte pour chercher, Échap pour effacer, F5 pour rescanner.").color(gray));
+        if cfg!(windows) {
+            ui.label(RichText::new("Manette Xbox : croix ou stick pour choisir, A lancer, B effacer, X favori, Y au hasard, LB et RB changer d'onglet.").color(gray));
+        }
         ui.label(RichText::new(format!("Vrac v{} ({})", env!("CARGO_PKG_VERSION"), plat::OS)).color(gray));
         ui.add_space(24.0);
     }

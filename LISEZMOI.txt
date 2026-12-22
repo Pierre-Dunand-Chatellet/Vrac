@@ -1,10 +1,10 @@
-VRAC - un seul endroit pour lancer tes jeux Steam, Epic, Roblox, Minecraft
+VRAC - un seul endroit pour lancer tes jeux Steam, Epic, GOG, EA, Ubisoft...
 =============================================================================
 
 C'est quoi ?
   Une petite appli (7 Mo, rien à installer) qui affiche tous tes jeux avec leurs
-  pochettes, en un clic : Steam, Epic Games, Roblox, Minecraft, et ce que tu ajoutes
-  à la main. Elle ne remplace pas Steam ni Epic : elle les lit et leur demande de
+  pochettes, en un clic : Steam, Epic Games, GOG, EA, Ubisoft Connect, Roblox, Minecraft,
+  et ce que tu ajoutes à la main. Elle ne remplace pas Steam ni Epic : elle les lit et leur demande de
   lancer le jeu (ils s'ouvrent tout seuls si besoin).
 
 Pour l'utiliser
@@ -22,27 +22,36 @@ Ce qu'elle lit et ce qu'elle envoie
   - Accès réseau : le téléchargement des images (pochettes, grandes images, logos et
     avatars des amis, depuis les serveurs d'images de Steam et d'Epic), gardées ensuite
     dans %LOCALAPPDATA%\Vrac\covers. Si tu ajoutes une clé d'API Steam : une demande
-    par minute à api.steampowered.com pour le statut des amis.
+    par minute à api.steampowered.com pour le statut des amis. Sans clé : la fiche publique
+    de chaque ami sur steamcommunity.com, toutes les 2 minutes (Réglages > Amis Steam pour
+    couper). Au démarrage : une demande à GitHub pour savoir s'il y a une nouvelle version.
   - Tes réglages (favoris, jeux masqués, taille de fenêtre) sont dans
     %APPDATA%\Vrac\state.json. La clé d'API, si tu en mets une, est gardée dans le
     Gestionnaire d'identification de Windows (« Vrac/steam-api-key »), pas dans ce fichier.
   - Pour tout enlever : supprime Vrac.exe et ces deux dossiers « Vrac ».
 
 Les onglets
-  À gauche : Jeux, Profil, Rescanner, Réglages. En haut : Steam / Epic / Autres / Tout.
+  À gauche : Jeux, Profil, Rescanner, Réglages. En haut : une pilule par
+  plateforme qui a des jeux, puis Tout. Réglages > Plateformes : changer l'ordre, en cacher.
   - Steam : tous les jeux Steam du compte, dans un seul onglet.
-  - Amis : les ronds en haut à droite. Clique dessus pour la liste. Sans clé, Steam ne
-    dit pas qui est en ligne, et la liste peut contenir des gens croisés en jeu. Une clé
-    d'API Steam (facultative, Réglages > Amis Steam) donne la vraie liste et le statut.
+  - Amis : les ronds en haut à droite. Clique dessus pour la liste : en jeu, en
+    ligne, hors ligne. Sans clé, elle peut contenir des gens croisés en jeu et ne sait rien
+    des profils privés. Une clé d'API Steam (facultative, Réglages > Amis Steam) donne la
+    vraie liste. Bouton Jouer si tu as le même jeu. Clic droit : écrire, profil, épingler.
     Clique sur un ami pour lui écrire dans Steam.
   - Epic : la liste « à installer » vient du cache du lanceur Epic, elle peut contenir
     des jeux que tu n'as pas. Epic ne garde pas le temps de jeu sur le PC.
+  - GOG, EA, Ubisoft : les jeux installés, sans le temps de jeu. Pas encore essayé avec de
+    vrais jeux : dis-moi s'il en manque.
   - Autres : Roblox et Minecraft sont trouvés tout seuls. Réglages > « Ajouter un jeu... »
-    pour un .exe ou un raccourci (GOG, EA, Ubisoft, Battle.net, etc.).
+    pour un .exe ou un raccourci (Battle.net, Xbox, etc.).
 
 Astuces
   - Clic droit sur un jeu : dossier, page du magasin, pochette perso, masquer, désinstaller.
-  - Tape directement pour chercher. Flèches + Entrée pour lancer. Échap efface. F5 rescanne.
+  - Au hasard : Vrac propose un de tes jeux installés.
+  - Manette Xbox : croix ou stick pour choisir, A lancer, B effacer, X favori, Y au hasard,
+    LB et RB changer d'onglet.
+  - Tape directement pour chercher (« cs2 » trouve Counter-Strike 2). Flèches + Entrée pour lancer. Échap efface. F5 rescanne.
   - Réglages > « Au lancement d'un jeu » : rester ouvert, se réduire ou se fermer.
   - Fond transparent et flouté (Windows 11 ; translucide sous Windows 10) et animations douces.
     Réglages > Transparence : un curseur, d'opaque à transparent.
