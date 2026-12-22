@@ -33,7 +33,9 @@ pub(crate) const TEX_H: u32 = 450;
 
 /// Numéros des onglets, gardés dans state.json : ne jamais les changer.
 pub(crate) const TOUT: usize = 3;
-pub(crate) const PLATEFORMES: [(usize, &str); 6] = [(0, "Steam"), (1, "Epic"), (4, "GOG"), (5, "EA"), (6, "Ubisoft"), (2, "Autres")];
+/// De quoi compter les jeux de chaque onglet.
+pub(crate) const NB_ONGLETS: usize = 10;
+pub(crate) const PLATEFORMES: [(usize, &str); 9] = [(0, "Steam"), (1, "Epic"), (4, "GOG"), (5, "EA"), (6, "Ubisoft"), (7, "Battle.net"), (8, "Xbox"), (9, "Amazon"), (2, "Autres")];
 
 pub(crate) fn nom_plateforme(n: usize) -> &'static str {
     PLATEFORMES.iter().find(|p| p.0 == n).map_or("Tout", |p| p.1)
@@ -58,6 +60,9 @@ pub(crate) enum Store {
     Gog,
     Ea,
     Ubisoft,
+    BattleNet,
+    Xbox,
+    Amazon,
     Other,
 }
 
@@ -82,6 +87,9 @@ pub(crate) enum Act {
     /// Un autre jeu au hasard (bandeau).
     Autre,
     CoverReset,
+    /// Ajouter à la collection de ce numéro, ou l'en retirer.
+    Ranger(usize),
+    NouvelleCollection,
 }
 
 pub(crate) fn now() -> u64 {
@@ -114,6 +122,7 @@ pub(crate) enum Src {
     Dir(PathBuf),
     Cache(PathBuf, String, &'static str),
     /// Une adresse d'image à lire dans une réponse JSON : (adresse, chemin dans le JSON, nom en cache).
+    /// « ?Poster » : l'image du catalogue Microsoft qui a ce rôle.
     Json(String, &'static str, String),
     Url(String, String),
 }
@@ -147,8 +156,18 @@ impl Game {
             Store::Gog => 4,
             Store::Ea => 5,
             Store::Ubisoft => 6,
+            Store::BattleNet => 7,
+            Store::Xbox => 8,
+            Store::Amazon => 9,
         }
     }
+}
+
+#[derive(Serialize, Deserialize, Clone, Default)]
+#[serde(default)]
+pub(crate) struct Collection {
+    pub(crate) nom: String,
+    pub(crate) jeux: HashSet<String>,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -191,10 +210,15 @@ pub(crate) struct State {
     /// Version dont on a déjà dit « Plus tard ».
     #[serde(skip_serializing_if = "String::is_empty")]
     pub(crate) version_ignoree: String,
+    pub(crate) collections: Vec<Collection>,
+    /// Compter le temps de jeu des jeux hors Steam lancés depuis Vrac.
+    pub(crate) compter: bool,
+    /// Ouvrir Vrac directement en plein écran manette.
+    pub(crate) grand_au_demarrage: bool,
 }
 impl Default for State {
     fn default() -> Self {
-        State { favs: HashSet::new(), last: HashMap::new(), accent: 0, couleur: None, card_w: 170.0, page: 0, tab: 0, sort: 2, hidden: HashSet::new(), on_launch: 0, win: None, maximized: false, custom: vec![], api_key: String::new(), motion: Some(0), effects: true, transparence: 0.5, plateformes: ordre_plateformes(&[]), plateformes_cachees: HashSet::new(), melange: false, amis_epingles: HashSet::new(), amis_statut: true, amis_annonce: true, nouvelle_version: true, version_ignoree: String::new() }
+        State { favs: HashSet::new(), last: HashMap::new(), accent: 0, couleur: None, card_w: 170.0, page: 0, tab: 0, sort: 2, hidden: HashSet::new(), on_launch: 0, win: None, maximized: false, custom: vec![], api_key: String::new(), motion: Some(0), effects: true, transparence: 0.5, plateformes: ordre_plateformes(&[]), plateformes_cachees: HashSet::new(), melange: false, amis_epingles: HashSet::new(), amis_statut: true, amis_annonce: true, nouvelle_version: true, version_ignoree: String::new(), collections: vec![], compter: true, grand_au_demarrage: false }
     }
 }
 pub(crate) fn state_path() -> PathBuf {

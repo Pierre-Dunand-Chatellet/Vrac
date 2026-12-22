@@ -194,10 +194,113 @@ pub fn local_offset() -> i64 {
     }
 }
 
+/// Sépare un programme de ses arguments dans une adresse de lancement (jamais dans un chemin).
+pub const ARGS: &str = "\u{1f}";
+
+/// Les programmes ouverts en ce moment, avec leur chemin complet.
+#[cfg(windows)]
+pub fn programmes_ouverts() -> Vec<PathBuf> {
+    #[link(name = "kernel32")]
+    extern "system" {
+        fn K32EnumProcesses(ids: *mut u32, octets: u32, ecrits: *mut u32) -> i32;
+        fn OpenProcess(acces: u32, herite: i32, id: u32) -> isize;
+        fn QueryFullProcessImageNameW(h: isize, drapeaux: u32, nom: *mut u16, taille: *mut u32) -> i32;
+        fn CloseHandle(h: isize) -> i32;
+    }
+    const LIRE_UN_PEU: u32 = 0x1000;
+    let mut ids = vec![0u32; 8192];
+    let mut ecrits = 0;
+    unsafe {
+        if K32EnumProcesses(ids.as_mut_ptr(), (ids.len() * 4) as u32, &mut ecrits) == 0 {
+            return vec![];
+        }
+        ids.truncate(ecrits as usize / 4);
+        ids.into_iter()
+            .filter_map(|id| {
+                let h = OpenProcess(LIRE_UN_PEU, 0, id);
+                if h == 0 {
+                    return None;
+                }
+                let mut nom = [0u16; 1024];
+                let mut n = nom.len() as u32;
+                let ok = QueryFullProcessImageNameW(h, 0, nom.as_mut_ptr(), &mut n) != 0;
+                CloseHandle(h);
+                ok.then(|| PathBuf::from(String::from_utf16_lossy(&nom[..n as usize])))
+            })
+            .collect()
+    }
+}
+#[cfg(target_os = "macos")]
+pub fn programmes_ouverts() -> Vec<PathBuf> {
+    let out = Command::new("ps").args(["-axo", "comm="]).output();
+    out.map(|o| String::from_utf8_lossy(&o.stdout).lines().map(PathBuf::from).collect()).unwrap_or_default()
+}
+#[cfg(all(unix, not(target_os = "macos")))]
+pub fn programmes_ouverts() -> Vec<PathBuf> {
+    std::fs::read_dir("/proc").into_iter().flatten().flatten().filter_map(|e| std::fs::read_link(e.path().join("exe")).ok()).collect()
+}
+
+/// (numéro, nom, dossier) des jeux Amazon installés. Leur liste est une base SQLite : Windows sait la lire.
+#[cfg(windows)]
+pub fn amazon_installes() -> Vec<(String, String, String)> {
+    let Some(d) = var_dir("LOCALAPPDATA") else { return vec![] };
+    lis_amazon(&d.join("Amazon Games/Data/Games/Sql/GameInstallInfo.sqlite")).unwrap_or_default()
+}
+#[cfg(windows)]
+pub fn lis_amazon(base: &Path) -> Option<Vec<(String, String, String)>> {
+    use std::ffi::{c_void, CStr};
+    #[link(name = "kernel32")]
+    extern "system" {
+        fn LoadLibraryExA(nom: *const u8, fichier: isize, drapeaux: u32) -> isize;
+        fn GetProcAddress(module: isize, nom: *const u8) -> *const c_void;
+    }
+    const SYSTEM32: u32 = 0x800;
+    const LECTURE: i32 = 1;
+    const LIGNE: i32 = 100;
+    if !base.is_file() {
+        return None;
+    }
+    let chemin = std::ffi::CString::new(base.to_string_lossy().as_bytes()).ok()?;
+    unsafe {
+        let m = LoadLibraryExA(c"winsqlite3.dll".as_ptr().cast(), 0, SYSTEM32);
+        let f = |nom: &CStr| Some(GetProcAddress(m, nom.as_ptr().cast())).filter(|p| m != 0 && !p.is_null());
+        type Ouvre = unsafe extern "system" fn(*const i8, *mut *mut c_void, i32, *const i8) -> i32;
+        type Prepare = unsafe extern "system" fn(*mut c_void, *const i8, i32, *mut *mut c_void, *mut *const i8) -> i32;
+        type Simple = unsafe extern "system" fn(*mut c_void) -> i32;
+        type Texte = unsafe extern "system" fn(*mut c_void, i32) -> *const i8;
+        let ouvre: Ouvre = std::mem::transmute(f(c"sqlite3_open_v2")?);
+        let prepare: Prepare = std::mem::transmute(f(c"sqlite3_prepare_v2")?);
+        let avance: Simple = std::mem::transmute(f(c"sqlite3_step")?);
+        let finit: Simple = std::mem::transmute(f(c"sqlite3_finalize")?);
+        let ferme: Simple = std::mem::transmute(f(c"sqlite3_close")?);
+        let texte: Texte = std::mem::transmute(f(c"sqlite3_column_text")?);
+        let (mut db, mut req) = (std::ptr::null_mut(), std::ptr::null_mut());
+        let mut out = vec![];
+        if ouvre(chemin.as_ptr(), &mut db, LECTURE, std::ptr::null()) == 0 && prepare(db, c"SELECT Id, ProductTitle, InstallDirectory FROM DbSet WHERE Installed = 1".as_ptr(), -1, &mut req, std::ptr::null_mut()) == 0 {
+            let lis = |n| {
+                let t = texte(req, n);
+                if t.is_null() { String::new() } else { CStr::from_ptr(t).to_string_lossy().into_owned() }
+            };
+            while avance(req) == LIGNE {
+                out.push((lis(0), lis(1), lis(2)));
+            }
+        }
+        finit(req);
+        ferme(db);
+        Some(out)
+    }
+}
+
 pub fn open(target: &str) {
     #[cfg(feature = "essais")]
     if std::env::var_os("VRAC_ESSAIS").is_some() {
         crate::essais::note(&format!("ouvrir {target}"));
+        return;
+    }
+    #[cfg(windows)]
+    if let Some((exe, args)) = target.split_once(ARGS) {
+        use std::os::windows::process::CommandExt;
+        let _ = Command::new(exe).raw_arg(args).spawn();
         return;
     }
     #[cfg(windows)]
@@ -278,14 +381,35 @@ pub fn xinput() -> Option<impl Fn(u32) -> Option<(u16, i16, i16)>> {
     })
 }
 
-/// Rien si Vrac est déjà ouvert avec les mêmes réglages : sa fenêtre passe devant.
+/// Un verrou au nom donné, gardé jusqu'à la fin du programme ; rien s'il est déjà pris.
 #[cfg(windows)]
-pub fn seule_instance() -> Option<isize> {
+pub fn verrou(nom: &str) -> Option<isize> {
     #[link(name = "kernel32")]
     extern "system" {
         fn CreateMutexW(attrs: *const std::ffi::c_void, owner: i32, name: *const u16) -> isize;
         fn GetLastError() -> u32;
     }
+    const EXISTE_DEJA: u32 = 183;
+    let dossier: String = path_key(&config_dir()).chars().map(|c| if c.is_alphanumeric() { c } else { '_' }).collect();
+    let nom: Vec<u16> = format!("Local\\Vrac_{dossier}{nom}").encode_utf16().chain(Some(0)).collect();
+    unsafe {
+        let m = CreateMutexW(std::ptr::null(), 0, nom.as_ptr());
+        (m == 0 || GetLastError() != EXISTE_DEJA).then_some(m)
+    }
+}
+#[cfg(unix)]
+pub fn verrou(nom: &str) -> Option<Option<std::fs::File>> {
+    use std::os::fd::AsRawFd;
+    let _ = std::fs::create_dir_all(config_dir());
+    let nom = if nom.is_empty() { "ouvert" } else { nom };
+    let Ok(f) = std::fs::File::create(config_dir().join(format!("{nom}.lock"))) else { return Some(None) };
+    let pris = unsafe { libc::flock(f.as_raw_fd(), libc::LOCK_EX | libc::LOCK_NB) } != 0;
+    (!pris).then_some(Some(f))
+}
+
+/// Rien si Vrac est déjà ouvert avec les mêmes réglages : sa fenêtre passe devant.
+#[cfg(windows)]
+pub fn seule_instance() -> Option<isize> {
     #[link(name = "user32")]
     extern "system" {
         fn FindWindowW(classe: *const u16, titre: *const u16) -> isize;
@@ -293,15 +417,12 @@ pub fn seule_instance() -> Option<isize> {
         fn ShowWindow(h: isize, cmd: i32) -> i32;
         fn SetForegroundWindow(h: isize) -> i32;
     }
-    const EXISTE_DEJA: u32 = 183;
     const SW_RESTORE: i32 = 9;
     let wide = |s: &str| s.encode_utf16().chain(Some(0)).collect::<Vec<u16>>();
-    let nom: String = path_key(&config_dir()).chars().map(|c| if c.is_alphanumeric() { c } else { '_' }).collect();
+    if let Some(m) = verrou("") {
+        return Some(m);
+    }
     unsafe {
-        let m = CreateMutexW(std::ptr::null(), 0, wide(&format!("Local\\Vrac_{nom}")).as_ptr());
-        if m == 0 || GetLastError() != EXISTE_DEJA {
-            return Some(m);
-        }
         let h = FindWindowW(wide("Window Class").as_ptr(), wide("Vrac").as_ptr());
         if h != 0 {
             if IsIconic(h) != 0 {
@@ -314,11 +435,7 @@ pub fn seule_instance() -> Option<isize> {
 }
 #[cfg(unix)]
 pub fn seule_instance() -> Option<Option<std::fs::File>> {
-    use std::os::fd::AsRawFd;
-    let _ = std::fs::create_dir_all(config_dir());
-    let Ok(f) = std::fs::File::create(config_dir().join("ouvert.lock")) else { return Some(None) };
-    let pris = unsafe { libc::flock(f.as_raw_fd(), libc::LOCK_EX | libc::LOCK_NB) } != 0;
-    (!pris).then_some(Some(f))
+    verrou("")
 }
 
 pub fn choose_file(images: bool) -> Result<Option<String>, String> {

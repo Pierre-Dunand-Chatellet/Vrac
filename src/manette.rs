@@ -1,5 +1,6 @@
 //! Manette Xbox (ou compatible XInput) sous Windows. Lue seulement quand Vrac est au premier plan :
 //! rien ne tourne pendant une partie.
+#![cfg_attr(not(windows), allow(dead_code))]
 use crate::*;
 
 #[derive(Clone, Copy, PartialEq, Debug)]
@@ -14,7 +15,11 @@ pub(crate) enum Bouton {
     Y,
     Lb,
     Rb,
+    Menu,
 }
+
+/// Une manette est branchée : le plein écran montre ses boutons plutôt que les touches du clavier.
+pub(crate) static MANETTE: AtomicBool = AtomicBool::new(false);
 
 impl Bouton {
     /// La touche du clavier qui fait la même chose, s'il y en a une.
@@ -46,6 +51,7 @@ pub(crate) fn appuyes(masque: u16, x: i16, y: i16) -> Vec<Bouton> {
         (b(0x8000), Bouton::Y),
         (b(0x0100), Bouton::Lb),
         (b(0x0200), Bouton::Rb),
+        (b(0x0010), Bouton::Menu),
     ]
     .into_iter()
     .filter(|(on, _)| *on)
@@ -93,9 +99,15 @@ pub(crate) fn spawn_manette(ctx: egui::Context) -> mpsc::Receiver<Bouton> {
                 continue;
             }
             let Some((masque, x, y)) = (0..4).find_map(&lire) else {
+                if !cfg!(feature = "essais") && MANETTE.swap(false, Relaxed) {
+                    ctx.request_repaint();
+                }
                 std::thread::sleep(std::time::Duration::from_secs(2));
                 continue;
             };
+            if !MANETTE.swap(true, Relaxed) {
+                ctx.request_repaint();
+            }
             let bas = appuyes(masque, x, y);
             let nouveaux = rep.nouveaux(&bas, t0.elapsed().as_secs_f64());
             // Un bouton encore tenu en revenant d'un jeu ne doit rien lancer.

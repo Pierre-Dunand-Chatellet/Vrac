@@ -48,6 +48,7 @@ Ce qui marche, et ce qui manque sous Linux
 
 Astuces
   - Tape directement pour chercher. Flèches + Entrée pour lancer. Échap efface. F5 rescanne.
+  - Collections : clic droit sur un jeu > Collections, pour faire tes propres listes.
   - Clic droit sur un jeu : dossier, page du magasin, pochette perso, masquer, désinstaller.
 
 Ça ne marche pas ?

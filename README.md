@@ -1,6 +1,6 @@
 # Vrac
 
-Une seule fenêtre, légère, pour lancer ses jeux **Steam** (et, sous Windows, **Epic Games, GOG, EA, Ubisoft Connect, Roblox et Minecraft**), plus ce qu'on ajoute à la main. Pour **Windows, Linux et macOS**.
+Une seule fenêtre, légère, pour lancer ses jeux **Steam** (et, sous Windows, **Epic Games, GOG, EA, Ubisoft Connect, Battle.net, Xbox, Amazon Games, Roblox et Minecraft**), plus ce qu'on ajoute à la main. Pour **Windows, Linux et macOS**.
 
 *Vrac s'appelait « Lanceur » jusqu'à la version 0.10. Il reprend tout seul les réglages, les pochettes et la clé de l'ancienne version.*
 
@@ -28,15 +28,18 @@ Les LISEZMOI du zip et de l'archive expliquent le reste. Page de présentation :
 
 - Le dernier jeu lancé occupe le haut de la fenêtre : sa grande image et son logo Steam, son temps de jeu, sa taille, un bouton Jouer et un bouton Favori.
 - Une barre d'icônes à gauche : Jeux, Profil, Rescanner, Réglages.
-- Onglets par plateforme, en pilules : Steam, Epic, GOG, EA, Ubisoft, Autres, Tout. Seules celles qui ont des jeux s'affichent. Réglages > Plateformes : changer leur ordre ou en cacher. Dans « Tout » : jeux rangés par plateforme ou mélangés.
+- Onglets par plateforme, en pilules : Steam, Epic, GOG, EA, Ubisoft, Battle.net, Xbox, Amazon, Autres, Tout. Seules celles qui ont des jeux s'affichent. Réglages > Plateformes : changer leur ordre ou en cacher. Dans « Tout » : jeux rangés par plateforme ou mélangés.
 - Jeux installés et à installer dans deux blocs ; un clic sur un jeu non installé lance son installation.
 - Temps de jeu et dernier lancement lus dans les données de Steam ; tri par temps de jeu, par récents, par taille ou de A à Z ; favoris toujours en premier ; filtres Tous, Installés, Favoris, Masqués. « Au hasard » propose un jeu installé.
+- Collections : clic droit sur un jeu > Collections pour le ranger dans une ou plusieurs listes à soi (« Avec les potes », « À finir »). Elles s'affichent en pilules au-dessus des jeux et mélangent les plateformes. Réglages > Collections pour les renommer ou les supprimer.
+- Temps de jeu hors Steam (Windows) : Vrac chronomètre les jeux des autres plateformes quand on les lance depuis Vrac, même s'il se ferme pendant la partie. Ça se coupe dans Réglages > Au lancement d'un jeu.
+- Plein écran pour la manette (Windows) : F11, le bouton Menu de la manette ou l'écran dans la barre de gauche. Grandes pochettes par rangées (récents, favoris, collections, plateformes), tout se fait à la croix. Réglages : ouvrir Vrac directement dans ce mode.
 - Amis Steam : leurs avatars en haut à droite, puis la liste rangée en « En jeu », « En ligne » et « Hors ligne », avec une recherche. Bouton Jouer si on a le jeu auquel joue l'ami, avatar de l'ami sur la pochette de ce jeu, clic droit pour écrire, voir le profil ou épingler. Aucune clé nécessaire ; une clé d'API Steam (facultative) donne la vraie liste et un statut plus fréquent.
 - Clic droit : ouvrir le dossier, page du magasin, changer la pochette, masquer, désinstaller.
 - Recherche dans toutes les plateformes, sans se soucier des accents, et par initiales (« cs2 », « gta5 »).
-- Manette Xbox (Windows) : croix ou stick pour choisir, A lancer, B effacer, X favori, Y au hasard, LB et RB changer d'onglet.
+- Manette Xbox (Windows) : croix ou stick pour choisir, A lancer, B effacer, X favori, Y au hasard, LB et RB changer d'onglet, Menu plein écran.
 - Prévient quand une version plus récente existe.
-- Clavier : taper pour chercher, flèches et Entrée pour lancer, Échap pour effacer, F5 pour rescanner.
+- Clavier : taper pour chercher, flèches et Entrée pour lancer, Échap pour effacer, F5 pour rescanner, F11 pour le plein écran manette.
 - Profil : heures totales, jeux les plus joués, derniers lancés.
 - Réglages : comportement au lancement d'un jeu, couleur (12 au choix, ou n'importe laquelle avec la roue), taille des pochettes, effets visuels (fond transparent et animations, un seul interrupteur pour tout couper), jeux ajoutés à la main, clé d'API, diagnostic.
 - Se réduit ou se ferme au lancement d'un jeu, au choix ; retient la taille de la fenêtre.
@@ -51,7 +54,9 @@ Les LISEZMOI du zip et de l'archive expliquent le reste. Page de présentation :
 - Lisible par les lecteurs d'écran (Narrateur, NVDA, VoiceOver, Orca) : chaque bouton, onglet et pochette a un nom.
 - Même programme, même code sur les trois systèmes : seul `src/plat.rs` change d'un système à l'autre.
 
-![Le menu du clic droit](docs/menu.jpg)
+![Le plein écran pour la manette : le jeu choisi en grand, puis une rangée de pochettes et les boutons A, X, Y, B](docs/grand.jpg)
+
+![Le menu du clic droit, avec le rangement dans les collections](docs/menu.jpg)
 
 ![Le panneau des amis Steam](docs/amis.jpg)
 
@@ -59,11 +64,13 @@ Les LISEZMOI du zip et de l'archive expliquent le reste. Page de présentation :
 
 ## Comment ça marche
 
-- **Rust** avec [eframe / egui](https://github.com/emilk/egui) (OpenGL). Le code est découpé par sujet dans `src/` (`steam.rs`, `epic.rs`, `boutiques.rs`, `amis.rs`, `cartes.rs`, etc.). Police : Schibsted Grotesk (licence SIL OFL, dans `assets/fonts`). L'exécutable pèse 7 Mo et ne dépend que de Windows.
+- **Rust** avec [eframe / egui](https://github.com/emilk/egui) (OpenGL). Le code est découpé par sujet dans `src/` (`steam.rs`, `epic.rs`, `boutiques.rs`, `amis.rs`, `cartes.rs`, etc.). Police : Schibsted Grotesk (licence SIL OFL, dans `assets/fonts`). L'exécutable pèse 8 Mo et ne dépend que de Windows.
 - **Steam** : la liste complète vient du cache local (`appcache/appinfo/appinfo_00.vdf` à `appinfo_ff.vdf` depuis décembre 2026, `appcache/appinfo.vdf` avant, et `packageinfo.vdf`), les jeux installés des manifestes `appmanifest_*.acf`, le temps de jeu de `userdata/<compte>/config/localconfig.vdf`. Le compte est celui marqué `MostRecent` dans `config/loginusers.vdf`. Aucun compte à saisir. Aucune clé d'API nécessaire : la clé ne sert qu'aux amis, si on le veut.
 - **Amis Steam** : bloc `"friends"` de `localconfig.vdf` (nom et avatar de chaque personne), sans le compte en cours. Steam y garde aussi des gens croisés récemment : sans clé, la liste peut en contenir. Avatars téléchargés depuis `avatars.steamstatic.com` et mis en cache comme les pochettes. Sans clé, le statut est lu toutes les 2 minutes sur la petite fiche publique de chaque ami (`steamcommunity.com/miniprofile/<numéro>`) : rien pour un profil privé, et ça se coupe dans Réglages > Amis Steam. Avec une clé d'API Web Steam saisie dans les Réglages : la vraie liste d'amis, et qui est en ligne ou en jeu, via `api.steampowered.com` une fois par minute. La clé est gardée dans le Gestionnaire d'identification de Windows (« Vrac/steam-api-key »), le trousseau de macOS ou, sous Linux, le trousseau du bureau via `secret-tool` ; si aucun n'est disponible, en clair dans `state.json` (les Réglages le disent). Une clé déjà présente dans `state.json` y est déplacée au premier lancement. Un clic sur un ami ouvre `steam://friends/message/<id>`.
 - **Epic** : manifestes et cache du catalogue du lanceur Epic (`%ProgramData%\Epic\EpicGamesLauncher\Data`). La liste « à installer » vient de ce cache : elle peut contenir des jeux qu'on ne possède pas. Epic ne garde pas le temps de jeu sur le PC. Le même cache donne la pochette, l'image large et le logo (`DieselGameBoxTall`, `DieselStoreFrontWide`, `DieselGameBoxLogo`).
-- **GOG, EA, Ubisoft Connect** : jeux installés, lus dans le registre de Windows. Pas de temps de jeu ni de liste « à installer ». Les images de GOG viennent de `api.gog.com`.
+- **GOG, EA, Ubisoft Connect** : jeux installés, lus dans le registre de Windows. Pas de liste « à installer ». Les images de GOG viennent de `api.gog.com`.
+- **Battle.net** : entrées de désinstallation du registre ; le jeu est lancé par `Battle.net.exe --exec="launch <code>"`. **Xbox** : paquets Windows qui contiennent un `MicrosoftGame.config` ; pochettes demandées au catalogue du Microsoft Store (`displaycatalog.mp.microsoft.com`). **Amazon Games** : sa base locale `GameInstallInfo.sqlite`, lue avec le SQLite fourni par Windows.
+- **Temps de jeu hors Steam** : au lancement, Vrac démarre une copie de lui-même sans fenêtre (2 Mo de mémoire). Toutes les 10 secondes, elle regarde si un programme du dossier du jeu est ouvert, note la durée dans `%APPDATA%\Vrac\temps`, et s'arrête une minute après la fin du jeu. Rien n'est envoyé.
 - **Pochettes et grande image** : cache de Steam (`appcache/librarycache/<appid>/`, dont `library_hero.jpg` et `logo.png`), puis serveurs d'images de Steam et d'Epic (`curl.exe`), puis le dossier du jeu ; gardées dans `%LOCALAPPDATA%\Vrac\covers`. Pour Epic, la grande image et le logo viennent du catalogue Epic ; s'ils manquent, et pour les jeux ajoutés à la main, la grande image est la pochette floutée, avec le nom du jeu écrit en grand.
 - **Réglages** : `%APPDATA%\Vrac\state.json`, avec une copie de secours (`state.json.bak`) reprise si le fichier est abîmé.
 - **Nouvelle version** : une demande à la page des versions de GitHub au démarrage, sans rien envoyer d'autre.
@@ -87,8 +94,8 @@ cargo test --release -- --ignored --nocapture   # essai sur le vrai PC : dépend
 - Epic Games, Roblox et Minecraft : trouvés tout seuls sous Windows seulement (Roblox et Minecraft aussi sous macOS s'ils sont dans Applications, non vérifié). Epic n'a pas de lanceur pour Linux.
 - Les versions Linux et macOS ont été compilées et ouvertes sur des machines virtuelles de GitHub (faux dossier Steam, `ci/faux_steam.py`), jamais avec un vrai Steam sous Linux ni sur un vrai Mac.
 - Windows : essayé jusqu'ici sur un seul PC. Si Steam change le format de son cache, un bandeau le dit et seuls les jeux installés sont listés.
-- GOG, EA, Ubisoft Connect : détection écrite d'après leur documentation et essayée avec de fausses entrées du registre, jamais avec de vrais jeux. Même chose pour la manette : jamais essayée avec une vraie.
-- Battle.net, Xbox et Amazon ne sont pas détectés : « Ajouter un jeu… » dans les Réglages.
+- GOG, EA, Ubisoft Connect : détection écrite d'après leur documentation et essayée avec de fausses entrées du registre, jamais avec de vrais jeux. Même chose pour Battle.net et Amazon Games (fausses entrées), et pour la manette et son plein écran : jamais essayés avec une vraie manette. Xbox : détection et pochette vérifiées avec un vrai jeu, Minecraft for Windows.
+- Temps de jeu hors Steam : seulement les parties lancées depuis Vrac, à une vingtaine de secondes près. Un jeu ajouté par un raccourci Internet (.url) n'est pas compté.
 
 ## À propos
 

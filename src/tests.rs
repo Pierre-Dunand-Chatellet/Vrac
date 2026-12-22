@@ -228,8 +228,8 @@ fn recherche_souple() {
 
 #[test]
 fn ordre_des_plateformes() {
-    assert_eq!(ordre_plateformes(&[]), [0, 1, 4, 5, 6, 2]);
-    assert_eq!(ordre_plateformes(&[2, 2, 99, 1]), [2, 1, 0, 4, 5, 6]);
+    assert_eq!(ordre_plateformes(&[]), [0, 1, 4, 5, 6, 7, 8, 9, 2]);
+    assert_eq!(ordre_plateformes(&[2, 2, 99, 1]), [2, 1, 0, 4, 5, 6, 7, 8, 9]);
 }
 
 #[test]
@@ -322,11 +322,18 @@ fn boutiques_dans_le_registre() {
     ecrit(r"Microsoft\Windows\CurrentVersion\Uninstall\Uplay Install 635", &[("DisplayName", "Jeu Ubisoft".into())]);
     ecrit(r"EA Games\FIFA", &[("Install Dir", p("ea"))]);
     ecrit(r"Microsoft\Windows\CurrentVersion\Uninstall\{fifa}", &[("DisplayName", "FIFA".into()), ("InstallLocation", p("ea"))]);
+    fs::create_dir_all(d.join("bnet")).unwrap();
+    fs::create_dir_all(d.join("ow")).unwrap();
+    fs::write(d.join("bnet/Battle.net.exe"), "").unwrap();
+    let retire = |uid: &str| format!(r"C:\ProgramData\Battle.net\Agent\Blizzard Uninstaller.exe --lang=frFR --uid={uid} --displayname=x");
+    ecrit(r"Microsoft\Windows\CurrentVersion\Uninstall\Battle.net", &[("DisplayName", "Battle.net".into()), ("InstallLocation", p("bnet")), ("UninstallString", retire("battle.net"))]);
+    ecrit(r"Microsoft\Windows\CurrentVersion\Uninstall\Overwatch", &[("DisplayName", "Overwatch".into()), ("InstallLocation", p("ow")), ("UninstallString", retire("prometheus"))]);
     let g = scan_registre(&[racine]);
     hkcu.delete_subkey_all(&chemin).unwrap();
     let mut vu: Vec<(&str, &str, usize)> = g.iter().map(|g| (g.id.as_str(), g.name.as_str(), g.group())).collect();
     vu.sort();
-    assert_eq!(vu, [("ea:77", "FIFA", 5), ("gog:1207", "Jeu GOG", 4), ("ubisoft:635", "Jeu Ubisoft", 6)]);
+    assert_eq!(vu, [("battlenet:prometheus", "Overwatch", 7), ("ea:77", "FIFA", 5), ("gog:1207", "Jeu GOG", 4), ("ubisoft:635", "Jeu Ubisoft", 6)]);
+    assert!(g.iter().any(|g| g.launch_url.ends_with("Battle.net.exe\u{1f}--exec=\"launch Pro\"")));
     assert!(g.iter().any(|g| g.launch_url.ends_with("fifa.exe")) && g.iter().any(|g| g.launch_url == "uplay://launch/635/0"));
     fs::remove_dir_all(&d).unwrap();
 }
@@ -341,4 +348,59 @@ fn statut_garde_si_une_lecture_manque() {
     }
     note_rate(&mut f, &mut rates);
     assert_eq!((f.state, f.game.as_str()), (None, ""), "un vieux statut finit par s'effacer");
+}
+
+#[test]
+fn temps_de_jeu_hors_steam() {
+    let d = std::env::temp_dir().join(format!("vrac-temps-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&d);
+    ajoute(&d, "epic:a", 90, 5);
+    ajoute(&d, "epic:a", 60, 9);
+    ajoute(&d, "epic_a", 30, 7);
+    let t = temps_lus(&d);
+    assert_eq!((t["epic:a"].secondes, t["epic:a"].dernier, t["epic_a"].secondes, t.len()), (150, 9, 30, 2));
+    fs::remove_dir_all(&d).unwrap();
+    let c = |p: &str, c: &str| concerne(Path::new(p), Path::new(c));
+    assert!(c("/jeux/Doom/bin/doom.exe", "/jeux/Doom") && c("/jeux/x.exe", "/jeux/x.exe"));
+    assert!(!c("/jeux/Doom 2/doom.exe", "/jeux/Doom"));
+    assert!(c(r"C:\Jeux\Doom\doom.exe", "c:/jeux/doom") || !cfg!(windows));
+    assert!(c("/p/Microsoft.4297127D64EC6_8/runtime/bin/javaw.exe", "minecraft") || !cfg!(windows));
+    assert!(!c("/apps/Minecraft/Minecraft.exe", "minecraft") && !c("/usr/bin/java", "minecraft"));
+}
+
+#[test]
+#[cfg(windows)]
+fn raccourci_windows() {
+    let d = std::env::temp_dir().join(format!("vrac-lnk-{}", std::process::id()));
+    fs::create_dir_all(&d).unwrap();
+    let l = d.join("essai.lnk");
+    let s = format!("$s=(New-Object -ComObject WScript.Shell).CreateShortcut('{}'); $s.TargetPath='C:\\Windows\\System32\\winver.exe'; $s.Save()", l.display());
+    assert!(plat::quiet(Command::new("powershell").args(["-NoProfile", "-Command", &s])).status().unwrap().success());
+    let vise = raccourci(&fs::read(&l).unwrap()).unwrap();
+    assert!(vise.eq_ignore_ascii_case(r"C:\Windows\System32\winver.exe"), "{vise}");
+    fs::remove_dir_all(&d).unwrap();
+    assert_eq!(raccourci(b"pas un raccourci"), None);
+}
+
+#[test]
+fn jeux_battlenet_et_xbox() {
+    assert_eq!(uid_blizzard(r#""C:\ProgramData\Battle.net\Agent\Blizzard Uninstaller.exe" --lang=frFR --uid=prometheus --displayname="Overwatch""#).as_deref(), Some("prometheus"));
+    assert_eq!(uid_blizzard(r"C:\Autre\uninstall.exe --uid=x"), None);
+    assert_eq!(famille("Editeur.Jeu_1.2.3.0_x64__8wekyb3d8bbwe").as_deref(), Some("Editeur.Jeu_8wekyb3d8bbwe"));
+    let d = std::env::temp_dir().join(format!("vrac-xbox-{}", std::process::id()));
+    fs::create_dir_all(&d).unwrap();
+    fs::write(d.join("MicrosoftGame.config"), "<Game><!-- <StoreId>FAUX</StoreId> --><ShellVisuals DefaultDisplayName=\"ms-resource:x\"\n Square480x480Logo=\"l.png\"/><StoreId>9ABC</StoreId></Game>").unwrap();
+    fs::write(d.join("AppxManifest.xml"), "<Package><Properties><DisplayName>Chats &amp; Chiens</DisplayName></Properties><Application Executable=\"a.exe\" Id=\"Game\"></Application></Package>").unwrap();
+    let g = xbox("E.J_1.0_x64__abc", &d).unwrap();
+    assert_eq!((g.id.as_str(), g.name.as_str(), g.launch_url.as_str(), g.covers.len()), ("xbox:E.J_abc", "Chats & Chiens", r"shell:AppsFolder\E.J_abc!Game", 2));
+    fs::remove_dir_all(&d).unwrap();
+    let v = serde_json::json!({"Products":[{"LocalizedProperties":[{"Images":[{"ImagePurpose":"Logo","Uri":"//a/l"},{"ImagePurpose":"Poster","Uri":"//a/p"}]}]}]});
+    assert_eq!(image_microsoft(&v, "Poster").as_deref(), Some("https://a/p?w=1920"));
+}
+
+#[test]
+fn collections_et_plein_ecran() {
+    let c = [Collection { nom: "À finir".into(), jeux: HashSet::new() }];
+    assert!(nom_libre(&c, "Coop") && !nom_libre(&c, " a FINIR ") && !nom_libre(&c, "  "));
+    assert_eq!([(0, 20), (5, 20), (19, 20), (3, 4)].map(|(s, n)| grand::premiere(s, n, 8)), [0, 3, 12, 0]);
 }

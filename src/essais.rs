@@ -7,6 +7,7 @@ use std::collections::VecDeque;
 pub(crate) struct Essais {
     file: VecDeque<String>,
     attente: u32,
+    pub(crate) boutons: Vec<Bouton>,
 }
 
 fn dossier() -> Option<PathBuf> {
@@ -56,6 +57,21 @@ impl Essais {
                     raw.events.extend([true, false].map(|pressed| egui::Event::Key { key, physical_key: None, pressed, repeat: false, modifiers: Default::default() }));
                 }
             }
+            "bouton" => self.boutons.extend(match mots[1] {
+                "haut" => Some(Bouton::Haut),
+                "bas" => Some(Bouton::Bas),
+                "gauche" => Some(Bouton::Gauche),
+                "droite" => Some(Bouton::Droite),
+                "A" => Some(Bouton::A),
+                "B" => Some(Bouton::B),
+                "X" => Some(Bouton::X),
+                "Y" => Some(Bouton::Y),
+                "LB" => Some(Bouton::Lb),
+                "RB" => Some(Bouton::Rb),
+                "menu" => Some(Bouton::Menu),
+                _ => None,
+            }),
+            "manette" => MANETTE.store(mots[1] == "oui", Relaxed),
             "attends" => self.attente = mots[1].parse().unwrap_or(1),
             "photo" => {
                 let p = l[6..].to_string();

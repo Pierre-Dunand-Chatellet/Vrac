@@ -2,8 +2,9 @@ VRAC - un seul endroit pour lancer tes jeux Steam, Epic, GOG, EA, Ubisoft...
 =============================================================================
 
 C'est quoi ?
-  Une petite appli (7 Mo, rien à installer) qui affiche tous tes jeux avec leurs
-  pochettes, en un clic : Steam, Epic Games, GOG, EA, Ubisoft Connect, Roblox, Minecraft,
+  Une petite appli (8 Mo, rien à installer) qui affiche tous tes jeux avec leurs
+  pochettes, en un clic : Steam, Epic Games, GOG, EA, Ubisoft Connect, Battle.net, Xbox,
+  Amazon Games, Roblox, Minecraft,
   et ce que tu ajoutes à la main. Elle ne remplace pas Steam ni Epic : elle les lit et leur demande de
   lancer le jeu (ils s'ouvrent tout seuls si besoin).
 
@@ -20,7 +21,7 @@ Ce qu'elle lit et ce qu'elle envoie
   - Elle lit les fichiers locaux de Steam et d'Epic (liste des jeux, temps de jeu,
     pseudo, avatar, amis). Ces fichiers ne sont envoyés nulle part.
   - Accès réseau : le téléchargement des images (pochettes, grandes images, logos et
-    avatars des amis, depuis les serveurs d'images de Steam et d'Epic), gardées ensuite
+    avatars des amis, depuis les serveurs d'images de Steam, d'Epic, de GOG et du Microsoft Store), gardées ensuite
     dans %LOCALAPPDATA%\Vrac\covers. Si tu ajoutes une clé d'API Steam : une demande
     par minute à api.steampowered.com pour le statut des amis. Sans clé : la fiche publique
     de chaque ami sur steamcommunity.com, toutes les 2 minutes (Réglages > Amis Steam pour
@@ -28,6 +29,8 @@ Ce qu'elle lit et ce qu'elle envoie
   - Tes réglages (favoris, jeux masqués, taille de fenêtre) sont dans
     %APPDATA%\Vrac\state.json. La clé d'API, si tu en mets une, est gardée dans le
     Gestionnaire d'identification de Windows (« Vrac/steam-api-key »), pas dans ce fichier.
+  - Le temps passé sur les jeux hors Steam est noté dans %APPDATA%\Vrac\temps. Il reste
+    sur ton PC.
   - Pour tout enlever : supprime Vrac.exe et ces deux dossiers « Vrac ».
 
 Les onglets
@@ -41,13 +44,19 @@ Les onglets
     Clique sur un ami pour lui écrire dans Steam.
   - Epic : la liste « à installer » vient du cache du lanceur Epic, elle peut contenir
     des jeux que tu n'as pas. Epic ne garde pas le temps de jeu sur le PC.
-  - GOG, EA, Ubisoft : les jeux installés, sans le temps de jeu. Pas encore essayé avec de
+  - GOG, EA, Ubisoft, Battle.net, Amazon : les jeux installés. Pas encore essayé avec de
     vrais jeux : dis-moi s'il en manque.
+  - Xbox : les jeux du Microsoft Store et de l'appli Xbox installés sur le PC.
+  - Temps de jeu hors Steam : compté pour les jeux lancés depuis Vrac, même si Vrac se
+    ferme pendant la partie. Réglages > Au lancement d'un jeu pour couper.
   - Autres : Roblox et Minecraft sont trouvés tout seuls. Réglages > « Ajouter un jeu... »
-    pour un .exe ou un raccourci (Battle.net, Xbox, etc.).
+    pour un .exe ou un raccourci (un jeu sans boutique, par exemple).
 
 Astuces
   - Clic droit sur un jeu : dossier, page du magasin, pochette perso, masquer, désinstaller.
+  - Collections : clic droit sur un jeu > Collections, pour faire tes propres listes.
+  - F11 (ou le bouton Menu de la manette) : plein écran avec de grandes pochettes, fait
+    pour jouer depuis le canapé. Échap ou B pour en sortir.
   - Au hasard : Vrac propose un de tes jeux installés.
   - Manette Xbox : croix ou stick pour choisir, A lancer, B effacer, X favori, Y au hasard,
     LB et RB changer d'onglet.

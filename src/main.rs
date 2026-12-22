@@ -3,8 +3,10 @@ mod amis;
 mod app;
 mod boutiques;
 mod cartes;
+mod collections;
 mod dessin;
 mod epic;
+mod grand;
 #[cfg(feature = "essais")]
 mod essais;
 mod images;
@@ -15,6 +17,7 @@ mod pages;
 mod plat;
 mod recherche;
 mod steam;
+mod temps;
 mod version;
 mod vue_amis;
 #[cfg(test)]
@@ -23,6 +26,7 @@ mod tests;
 use amis::*;
 use app::*;
 use boutiques::*;
+use collections::*;
 use dessin::*;
 use epic::*;
 use images::*;
@@ -31,6 +35,7 @@ use manette::*;
 use modele::*;
 use recherche::*;
 use steam::*;
+use temps::*;
 use version::*;
 use eframe::egui::{self, Align, Color32, ColorImage, FontId, Layout, RichText, Sense, TextureHandle, Vec2};
 use serde::{Deserialize, Serialize};
@@ -47,6 +52,13 @@ use std::{
 };
 
 fn main() -> eframe::Result {
+    let args: Vec<std::ffi::OsString> = std::env::args_os().skip(1).collect();
+    if let [quoi, id, cible] = args.as_slice() {
+        if quoi == "--suivi" {
+            suivi(&id.to_string_lossy(), Path::new(cible));
+            return Ok(());
+        }
+    }
     plat::reprend_lanceur();
     // Gardé jusqu'à la fin : une deuxième fenêtre écraserait les réglages de la première.
     let Some(_seul) = plat::seule_instance() else { return Ok(()) };

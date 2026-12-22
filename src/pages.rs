@@ -16,7 +16,7 @@ impl App {
         recent.truncate(6);
         let heavy = self.games.iter().max_by_key(|g| g.size).filter(|g| g.size > 0).map(|g| (g.name.clone(), g.size));
         let tiles = [
-            (fmt_time(total), "de jeu sur Steam".to_string()),
+            (fmt_time(total), "de jeu".to_string()),
             (format!("{:.1}", total as f32 / 1440.0).replace('.', ","), "jours complets, nuits comprises".to_string()),
             (installed.to_string(), format!("jeux installés, {:.0} Go", disk as f64 / 1e9)),
             (never.to_string(), format!("jamais lancés sur {steam_n} jeux Steam")),
@@ -30,7 +30,7 @@ impl App {
             ui.vertical(|ui| {
                 ui.add_space(6.0);
                 ui.label(RichText::new(if self.persona.is_empty() { "Mon profil" } else { &self.persona }).font(FontId::new(28.0, titre())).color(Color32::WHITE));
-                ui.label(RichText::new(format!("{} jeux dans Vrac, {played} déjà lancés sur Steam", self.games.len())).color(gray));
+                ui.label(RichText::new(format!("{} jeux dans Vrac, {played} déjà lancés", self.games.len())).color(gray));
             });
         });
         ui.add_space(18.0);
@@ -60,7 +60,7 @@ impl App {
             section_title(ui, "Les plus joués", None);
             ui.add_space(10.0);
             let Some(&first) = top.first() else {
-                ui.label(RichText::new("Aucun temps de jeu enregistré par Steam sur ce PC.").color(gray));
+                ui.label(RichText::new("Aucun temps de jeu enregistré sur ce PC.").color(gray));
                 return;
             };
             let max = this.games[first].playtime.max(1);
@@ -139,7 +139,7 @@ impl App {
         if never > 0 {
             ui.label(format!("{never} jeux Steam n'ont jamais été lancés sur ce PC."));
         }
-        ui.label(RichText::new("Epic ne garde pas le temps de jeu sur le PC : seuls les jeux Steam sont comptés.").color(gray));
+        ui.label(RichText::new("Steam donne le temps de jeu de ses jeux. Pour les autres, Vrac compte les parties lancées depuis Vrac.").color(gray));
         ui.add_space(24.0);
     }
 
@@ -158,6 +158,11 @@ impl App {
                 *dirty |= ui.radio_value(&mut self.st.on_launch, i, l).changed();
             }
         });
+
+        *dirty |= ui.checkbox(&mut self.st.compter, "Compter le temps de jeu hors Steam").on_hover_text("Pendant la partie, une copie de Vrac sans fenêtre regarde toutes les 10 s si le jeu tourne encore. Elle s'arrête avec lui.").changed();
+        if cfg!(windows) {
+            *dirty |= ui.checkbox(&mut self.st.grand_au_demarrage, "Ouvrir Vrac en plein écran manette").changed();
+        }
 
         title(ui, "Apparence");
         ui.horizontal(|ui| {
@@ -244,7 +249,7 @@ impl App {
         title(ui, "Plateformes");
         ui.label(RichText::new("L'ordre des onglets et des blocs de « Tout ». Une plateforme décochée disparaît de Vrac, ses jeux restent sur le PC.").color(gray));
         ui.add_space(4.0);
-        let mut nb = [0usize; 7];
+        let mut nb = [0usize; NB_ONGLETS];
         self.games.iter().for_each(|g| nb[g.group()] += 1);
         // Les plateformes sans jeu ne sont pas montrées, mais gardent leur place.
         let visibles: Vec<usize> = (0..self.st.plateformes.len()).filter(|&i| nb[self.st.plateformes[i]] > 0).collect();
@@ -282,6 +287,11 @@ impl App {
         if let Some((a, b)) = echange {
             self.st.plateformes.swap(a, b);
             *dirty = true;
+        }
+
+        if !self.st.collections.is_empty() {
+            title(ui, "Collections");
+            *dirty |= self.regle_collections(ui);
         }
 
         title(ui, "Jeux");
@@ -384,7 +394,7 @@ impl App {
         ui.add_space(10.0);
         ui.label(RichText::new("Clavier : flèches pour choisir, Entrée pour lancer, tape du texte pour chercher, Échap pour effacer, F5 pour rescanner.").color(gray));
         if cfg!(windows) {
-            ui.label(RichText::new("Manette Xbox : croix ou stick pour choisir, A lancer, B effacer, X favori, Y au hasard, LB et RB changer d'onglet.").color(gray));
+            ui.label(RichText::new("Manette Xbox : croix ou stick pour choisir, A lancer, B effacer, X favori, Y au hasard, LB et RB changer d'onglet, Menu (☰) pour le plein écran manette (F11 au clavier).").color(gray));
         }
         ui.label(RichText::new(format!("Vrac v{} ({})", env!("CARGO_PKG_VERSION"), plat::OS)).color(gray));
         ui.add_space(24.0);

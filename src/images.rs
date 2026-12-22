@@ -34,10 +34,20 @@ pub(crate) fn resolve(src: &Src, cache: &Path) -> Option<image::DynamicImage> {
                 return resolve(&Src::Url(String::new(), name.clone()), cache);
             }
             let v: serde_json::Value = serde_json::from_str(&curl_get(u).ok()?).ok()?;
-            let image = v.pointer(chemin)?.as_str().filter(|i| i.starts_with("https://"))?;
-            resolve(&Src::Url(image.to_string(), name.clone()), cache)
+            let image = match chemin.strip_prefix('?') {
+                Some(role) => image_microsoft(&v, role)?,
+                None => v.pointer(chemin)?.as_str().filter(|i| i.starts_with("https://"))?.to_string(),
+            };
+            resolve(&Src::Url(image, name.clone()), cache)
         }
     }
+}
+
+/// Le catalogue de Microsoft donne une liste d'images sans ordre fixe, chacune avec son rôle.
+pub(crate) fn image_microsoft(v: &serde_json::Value, role: &str) -> Option<String> {
+    let images = v.pointer("/Products/0/LocalizedProperties/0/Images")?.as_array()?;
+    let uri = images.iter().find(|i| i["ImagePurpose"] == role)?["Uri"].as_str()?;
+    uri.starts_with("//").then(|| format!("https:{uri}?w=1920"))
 }
 
 pub(crate) fn fit(img: image::DynamicImage, crop: bool) -> image::RgbaImage {
