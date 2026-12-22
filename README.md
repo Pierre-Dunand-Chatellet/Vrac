@@ -38,7 +38,8 @@ Les LISEZMOI du zip et de l'archive expliquent le reste. Page de présentation :
 - Clic droit : ouvrir le dossier, page du magasin, changer la pochette, masquer, désinstaller.
 - Recherche dans toutes les plateformes, sans se soucier des accents, et par initiales (« cs2 », « gta5 »).
 - Manette Xbox (Windows) : croix ou stick pour choisir, A lancer, B effacer, X favori, Y au hasard, LB et RB changer d'onglet, Menu plein écran.
-- Prévient quand une version plus récente existe.
+- Prévient à l'ouverture quand un jeu a été mis à jour depuis la dernière fois (Steam, Epic, Xbox, GOG, Battle.net) ou attend une mise à jour (Steam). « Mis à jour » reste écrit sous sa pochette jusqu'à la prochaine partie, 14 jours au plus. Ça se coupe dans Réglages > Mises à jour.
+- Prévient quand un ami lance un jeu, et quand une version plus récente de Vrac existe.
 - Clavier : taper pour chercher, flèches et Entrée pour lancer, Échap pour effacer, F5 pour rescanner, F11 pour le plein écran manette.
 - Profil : heures totales, jeux les plus joués, derniers lancés.
 - Réglages : comportement au lancement d'un jeu, couleur (12 au choix, ou n'importe laquelle avec la roue), taille des pochettes, effets visuels (fond transparent et animations, un seul interrupteur pour tout couper), jeux ajoutés à la main, clé d'API, diagnostic.

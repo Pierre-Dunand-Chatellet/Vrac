@@ -100,6 +100,7 @@ pub(crate) fn scan_epic() -> Vec<Game> {
             name,
             store: Store::Epic,
             installed: true,
+            version: s("AppVersionString"),
             covers,
             dir,
             size: v["InstallSize"].as_u64().unwrap_or(0),

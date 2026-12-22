@@ -13,6 +13,7 @@ mod images;
 mod jeux;
 mod manette;
 mod modele;
+mod nouveautes;
 mod pages;
 mod plat;
 mod recherche;

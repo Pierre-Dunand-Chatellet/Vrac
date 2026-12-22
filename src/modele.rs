@@ -134,6 +134,8 @@ pub(crate) struct Game {
     pub(crate) store: Store,
     pub(crate) installed: bool,
     pub(crate) update: bool,
+    /// Numéro de la version installée, vide si la boutique ne le dit pas.
+    pub(crate) version: String,
     /// Premier téléchargement pas fini : le jeu n'est pas encore jouable.
     pub(crate) downloading: bool,
     pub(crate) launch_url: String,
@@ -215,10 +217,15 @@ pub(crate) struct State {
     pub(crate) compter: bool,
     /// Ouvrir Vrac directement en plein écran manette.
     pub(crate) grand_au_demarrage: bool,
+    pub(crate) maj_annonce: bool,
+    /// Version de chaque jeu au dernier passage, jeux mis à jour depuis (et quand), mises à jour en attente déjà dites.
+    pub(crate) versions: HashMap<String, String>,
+    pub(crate) maj: HashMap<String, u64>,
+    pub(crate) maj_attente: HashSet<String>,
 }
 impl Default for State {
     fn default() -> Self {
-        State { favs: HashSet::new(), last: HashMap::new(), accent: 0, couleur: None, card_w: 170.0, page: 0, tab: 0, sort: 2, hidden: HashSet::new(), on_launch: 0, win: None, maximized: false, custom: vec![], api_key: String::new(), motion: Some(0), effects: true, transparence: 0.5, plateformes: ordre_plateformes(&[]), plateformes_cachees: HashSet::new(), melange: false, amis_epingles: HashSet::new(), amis_statut: true, amis_annonce: true, nouvelle_version: true, version_ignoree: String::new(), collections: vec![], compter: true, grand_au_demarrage: false }
+        State { favs: HashSet::new(), last: HashMap::new(), accent: 0, couleur: None, card_w: 170.0, page: 0, tab: 0, sort: 2, hidden: HashSet::new(), on_launch: 0, win: None, maximized: false, custom: vec![], api_key: String::new(), motion: Some(0), effects: true, transparence: 0.5, plateformes: ordre_plateformes(&[]), plateformes_cachees: HashSet::new(), melange: false, amis_epingles: HashSet::new(), amis_statut: true, amis_annonce: true, nouvelle_version: true, version_ignoree: String::new(), collections: vec![], compter: true, grand_au_demarrage: false, maj_annonce: true, versions: HashMap::new(), maj: HashMap::new(), maj_attente: HashSet::new() }
     }
 }
 pub(crate) fn state_path() -> PathBuf {

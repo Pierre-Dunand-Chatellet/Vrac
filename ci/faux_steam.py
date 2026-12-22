@@ -23,7 +23,7 @@ for appid, nom, minutes, jours, installe in JEUX:
     if installe:
         (racine / f"steamapps/common/jeu{appid}").mkdir(exist_ok=True)
         (racine / f"steamapps/appmanifest_{appid}.acf").write_text(
-            '"AppState"\n{\n\t"appid"\t\t"%d"\n\t"name"\t\t"%s"\n\t"StateFlags"\t\t"4"\n\t"installdir"\t\t"jeu%d"\n\t"LastOwner"\t\t"%s"\n\t"SizeOnDisk"\t\t"%d"\n\t"LastPlayed"\t\t"%d"\n}\n'
+            '"AppState"\n{\n\t"appid"\t\t"%d"\n\t"name"\t\t"%s"\n\t"StateFlags"\t\t"4"\n\t"buildid"\t\t"100"\n\t"installdir"\t\t"jeu%d"\n\t"LastOwner"\t\t"%s"\n\t"SizeOnDisk"\t\t"%d"\n\t"LastPlayed"\t\t"%d"\n}\n'
             % (appid, nom, appid, STEAMID, 4_000_000_000 + appid % 1000 * 1000, dernier), encoding="utf-8")
         apps += '\t\t\t\t\t"%d"\n\t\t\t\t\t{\n\t\t\t\t\t\t"LastPlayed"\t\t"%d"\n\t\t\t\t\t\t"Playtime"\t\t"%d"\n\t\t\t\t\t}\n' % (appid, dernier, minutes)
 AMIS = [(70000001, "Léa", "a1"), (70000002, "Tom_42", "b2"), (70000003, "Nadia", "c3"), (70000004, "Kevin le Grand", "d4"),

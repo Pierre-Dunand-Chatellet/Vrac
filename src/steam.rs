@@ -398,11 +398,13 @@ pub(crate) fn scan_steam() -> Vec<Game> {
             let (mut id, mut name, mut last, mut dir) = (String::new(), String::new(), 0u64, String::new());
             let mut flags = 4u32;
             let mut size = 0u64;
+            let mut version = String::new();
             for l in t.lines() {
                 let q = quoted(l);
                 if q.len() == 2 {
                     match q[0].as_str() {
                         "StateFlags" => flags = q[1].parse().unwrap_or(4),
+                        "buildid" => version = q[1].clone(),
                         "SizeOnDisk" => size = q[1].parse().unwrap_or(0),
                         "appid" => id = q[1].clone(),
                         "name" => name = q[1].clone(),
@@ -434,6 +436,7 @@ pub(crate) fn scan_steam() -> Vec<Game> {
                     store: Store::Steam,
                     installed,
                     update,
+                    version,
                     downloading: !installed,
                     last_played: last.max(lp),
                     playtime: pt,

@@ -79,7 +79,9 @@ impl App {
             parts.push("Téléchargement en cours".into());
         }
         if g.update {
-            parts.push("Mise à jour".into());
+            parts.push("Mise à jour en attente".into());
+        } else if self.mis_a_jour(g) {
+            parts.push("Mis à jour".into());
         }
         if g.playtime > 0 {
             parts.push(fmt_time(g.playtime));

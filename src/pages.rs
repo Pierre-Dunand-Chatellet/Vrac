@@ -378,8 +378,9 @@ impl App {
         };
         ui.label(RichText::new(format!("{}  {}", if status.0 { "OK " } else { "Non" }, status.1)).color(if status.0 { Color32::from_rgb(0x4a, 0xde, 0x80) } else { accent }));
 
-        title(ui, "Nouvelle version");
-        *dirty |= ui.checkbox(&mut self.st.nouvelle_version, "Vérifier sur GitHub au démarrage").changed();
+        title(ui, "Mises à jour");
+        *dirty |= ui.checkbox(&mut self.st.maj_annonce, "Prévenir quand un jeu a été mis à jour ou attend une mise à jour").changed();
+        *dirty |= ui.checkbox(&mut self.st.nouvelle_version, "Chercher une nouvelle version de Vrac au démarrage").changed();
         if let Some(v) = &self.version {
             if ui.link(format!("Télécharger Vrac {v}")).clicked() {
                 open_url(DERNIERE);
@@ -394,7 +395,7 @@ impl App {
         ui.add_space(10.0);
         ui.label(RichText::new("Clavier : flèches pour choisir, Entrée pour lancer, tape du texte pour chercher, Échap pour effacer, F5 pour rescanner.").color(gray));
         if cfg!(windows) {
-            ui.label(RichText::new("Manette Xbox : croix ou stick pour choisir, A lancer, B effacer, X favori, Y au hasard, LB et RB changer d'onglet, Menu (☰) pour le plein écran manette (F11 au clavier).").color(gray));
+            ui.label(RichText::new("Manette Xbox : croix ou stick pour choisir, A lancer, B effacer, X favori, Y au hasard, LB et RB changer d'onglet, Menu pour le plein écran manette (F11 au clavier).").color(gray));
         }
         ui.label(RichText::new(format!("Vrac v{} ({})", env!("CARGO_PKG_VERSION"), plat::OS)).color(gray));
         ui.add_space(24.0);

@@ -33,7 +33,7 @@ pub(crate) fn scan_registre(vues: &[winreg::RegKey]) -> Vec<Game> {
     if let Some(client) = client {
         for (_, k) in &programmes {
             if let Some(uid) = uid_blizzard(&txt(k, "UninstallString")).filter(|u| u != "battle.net") {
-                out.extend(battlenet(&uid, &txt(k, "DisplayName"), &txt(k, "InstallLocation"), &client));
+                out.extend(battlenet(&uid, &txt(k, "DisplayName"), &txt(k, "InstallLocation"), &client).map(|g| Game { version: txt(k, "DisplayVersion"), ..g }));
             }
         }
     }
@@ -41,7 +41,7 @@ pub(crate) fn scan_registre(vues: &[winreg::RegKey]) -> Vec<Game> {
         for (id, k) in cles(v, r"GOG.com\Games") {
             // `dependsOn` rempli : une extension, pas un jeu.
             if txt(&k, "dependsOn").is_empty() {
-                out.extend(gog(&id, &txt(&k, "gameName"), &txt(&k, "path"), &txt(&k, "exe")));
+                out.extend(gog(&id, &txt(&k, "gameName"), &txt(&k, "path"), &txt(&k, "exe")).map(|g| Game { version: txt(&k, "ver"), ..g }));
             }
         }
         let desinstall = cles(v, r"Microsoft\Windows\CurrentVersion\Uninstall");
@@ -176,6 +176,7 @@ pub(crate) fn xbox(paquet: &str, dir: &Path) -> Option<Game> {
         name: nom,
         store: Store::Xbox,
         installed: true,
+        version: paquet.split('_').nth(1).unwrap_or("").to_string(),
         launch_url: format!(r"shell:AppsFolder\{famille}!{app}"),
         covers,
         hero: api("?SuperHeroArt", "_hero"),

@@ -225,6 +225,10 @@ impl App {
         }
         if !g.installed {
             info.push("À installer".into());
+        } else if g.update {
+            info.push("Mise à jour en attente".into());
+        } else if self.mis_a_jour(&g) {
+            info.push("Mis à jour".into());
         }
         if let Some(j) = self.joueurs.get(&g.id) {
             info.push(format!("{} y joue{}", j.iter().map(|f| f.name.as_str()).collect::<Vec<_>>().join(", "), if j.len() > 1 { "nt" } else { "" }));

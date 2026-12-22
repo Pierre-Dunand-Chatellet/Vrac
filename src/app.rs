@@ -26,7 +26,9 @@ pub(crate) struct App {
     pub(crate) sel_moved: bool,
     pub(crate) filter: Filter,
     pub(crate) st: State,
-    pub(crate) toast: Option<(String, f64)>,
+    /// Message du bas : (texte, fin, durée). Les notifications attendent leur tour, un message d'action passe devant.
+    pub(crate) toast: Option<(String, f64, f64)>,
+    pub(crate) notifs: std::collections::VecDeque<String>,
     pub(crate) persona: String,
     pub(crate) avatar: Option<TextureHandle>,
     pub(crate) diag: Vec<(bool, String)>,
@@ -171,6 +173,7 @@ impl App {
             filter: Filter::All,
             st,
             toast: None,
+            notifs: Default::default(),
             persona,
             avatar,
             diag: vec![],
@@ -273,19 +276,22 @@ impl App {
     }
 
     pub(crate) fn toast(&mut self, ctx: &egui::Context, text: String) {
-        self.toast = Some((text, ctx.input(|i| i.time) + 3.0));
+        self.toast = Some((text, ctx.input(|i| i.time) + 3.0, 3.0));
     }
 
     pub(crate) fn dessine_toast(&mut self, ctx: &egui::Context, full: egui::Rect, accent: Color32, time: f64) {
-        if let Some((text, until)) = &self.toast {
+        if self.toast.is_none() {
+            self.toast = self.notifs.pop_front().map(|t| (t, time + 6.0, 6.0));
+        }
+        if let Some((text, until, duree)) = &self.toast {
             if time < *until {
-                let t_in = since(ctx, until - 3.0, 0.18);
+                let t_in = since(ctx, until - duree, 0.18);
                 let left = (until - time) as f32;
                 let t_out = if MOUVEMENT.load(Relaxed) == 2 { 1.0 } else { egui::emath::easing::cubic_out((left / 0.2).clamp(0.0, 1.0)) };
                 let mut p = ctx.layer_painter(egui::LayerId::new(egui::Order::Foreground, egui::Id::unique("toast")));
                 p.multiply_opacity(t_in.min(t_out));
                 let rise = if moves() { (1.0 - t_in) * 14.0 } else { 0.0 };
-                let galley = p.layout_no_wrap(text.clone(), FontId::proportional(14.0), Color32::WHITE);
+                let galley = one_line(&p, text, FontId::proportional(14.0), Color32::WHITE, full.width() - 80.0);
                 let r = egui::Rect::from_center_size(egui::pos2(full.center().x, full.max.y - 36.0 + rise), galley.size() + Vec2::new(32.0, 18.0));
                 p.rect_filled(r, r.height() / 2.0, SURFACE);
                 p.rect_stroke(r, r.height() / 2.0, egui::Stroke::new(1.0, accent), egui::StrokeKind::Inside);
@@ -297,6 +303,9 @@ impl App {
                 }
             } else {
                 self.toast = None;
+                if !self.notifs.is_empty() {
+                    ctx.request_repaint();
+                }
             }
         }
     }
@@ -625,10 +634,8 @@ impl eframe::App for App {
                         self.friends_err = None;
                         if self.friends_live && self.st.amis_annonce {
                             let joue = |f: &&Friend| f.state.is_some_and(|s| s > 0) && !f.game.is_empty();
-                            let nouveau = v.iter().filter(joue).find(|f| self.friends.iter().any(|a| a.id == f.id && a.state.is_some() && a.game != f.game));
-                            if let Some(t) = nouveau.map(|f| format!("{} joue à {}", f.name, f.game)) {
-                                self.toast(ctx, t);
-                            }
+                            let nouveaux = v.iter().filter(joue).filter(|f| self.friends.iter().any(|a| a.id == f.id && a.state.is_some() && a.game != f.game));
+                            self.notifs.extend(nouveaux.map(|f| format!("{} joue à {}", f.name, f.game)));
                         }
                     }
                     self.friends = v;
@@ -644,6 +651,7 @@ impl eframe::App for App {
         }
         if let Some(games) = self.scan_rx.as_ref().and_then(|r| r.try_recv().ok()) {
             self.games = games;
+            self.annonce_versions();
             self.range_joueurs();
             self.diag = setup_lines();
             self.spin_stop = self.spin(ctx, time).map(|a| (a, time));

@@ -1,3 +1,4 @@
+use crate::nouveautes::*;
 use super::*;
 use std::time::Instant;
 #[test]
@@ -224,6 +225,28 @@ fn recherche_souple() {
     assert!(trouve("Among Us", "cs2").is_none());
     assert!(trouve("Portal 2", "port") < trouve("Transport Fever", "port"));
     assert_eq!(trouve("Steep", ""), Some(0));
+}
+
+#[test]
+fn jeux_mis_a_jour() {
+    let jeu = |id: &str, version: &str| Game { id: id.into(), name: id.to_uppercase(), installed: true, version: version.into(), ..Default::default() };
+    let mut st = State::default();
+    let rien: (Vec<String>, Vec<String>) = (vec![], vec![]);
+    assert_eq!(note_versions(&mut st, &[jeu("a", "1"), jeu("b", "")], 1000), rien, "premier passage : rien à annoncer");
+    let attend = Game { update: true, ..jeu("a", "1") };
+    assert_eq!(note_versions(&mut st, &[attend.clone()], 1010).1, ["A"]);
+    assert_eq!(note_versions(&mut st, &[attend], 1020), rien, "une attente ne se dit qu'une fois");
+    assert_eq!(note_versions(&mut st, &[jeu("a", "2")], 1030).0, ["A"]);
+    assert_eq!(st.maj.get("a"), Some(&1030));
+    assert_eq!(note_versions(&mut st, &[jeu("a", "2")], 1040), rien);
+    st.hidden.insert("a".into());
+    assert_eq!(note_versions(&mut st, &[jeu("a", "3")], 1050), rien, "un jeu masqué ne prévient pas");
+    let parti = Game { installed: false, ..jeu("a", "") };
+    note_versions(&mut st, &[parti], 1060);
+    assert_eq!(note_versions(&mut st, &[jeu("a", "4")], 1070), rien, "réinstallé, pas mis à jour");
+    let noms: Vec<String> = ["A", "B", "C", "D"].map(String::from).into();
+    assert_eq!(enumere(&noms), "A, B et 2 autres");
+    assert_eq!(enumere(&noms[..3]), "A, B et C");
 }
 
 #[test]
