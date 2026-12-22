@@ -59,6 +59,8 @@ Astuces
     pour jouer depuis le canapé. Échap ou B pour en sortir.
   - Jeux mis à jour : Vrac te le dit à l'ouverture, et l'écrit sous la pochette jusqu'à ta
     prochaine partie. Réglages > Mises à jour pour couper.
+  - Un ami lance un jeu : message dans Vrac, ou notification de Windows si Vrac est réduit.
+    Réglages > Amis Steam pour couper.
   - Au hasard : Vrac propose un de tes jeux installés.
   - Manette Xbox : croix ou stick pour choisir, A lancer, B effacer, X favori, Y au hasard,
     LB et RB changer d'onglet.

@@ -627,21 +627,19 @@ impl eframe::App for App {
                 self.restart_friends(ctx);
             }
         }
+        ANNONCE.store(self.st.amis_annonce, Relaxed);
+        ANNONCE_REDUIT.store(self.st.amis_annonce && self.st.amis_windows, Relaxed);
         while let Ok(m) = self.friends_rx.try_recv() {
             match m {
                 FriendsMsg::List(v, live) => {
                     if live {
                         self.friends_err = None;
-                        if self.friends_live && self.st.amis_annonce {
-                            let joue = |f: &&Friend| f.state.is_some_and(|s| s > 0) && !f.game.is_empty();
-                            let nouveaux = v.iter().filter(joue).filter(|f| self.friends.iter().any(|a| a.id == f.id && a.state.is_some() && a.game != f.game));
-                            self.notifs.extend(nouveaux.map(|f| format!("{} joue à {}", f.name, f.game)));
-                        }
                     }
                     self.friends = v;
                     self.friends_live = live;
                     self.range_joueurs();
                 }
+                FriendsMsg::Jouent(j) => self.notifs.extend(j.into_iter().map(|(nom, jeu)| format!("{nom} joue à {jeu}"))),
                 FriendsMsg::Error(e) => self.friends_err = Some(e),
             }
         }

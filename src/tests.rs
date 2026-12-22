@@ -228,6 +228,18 @@ fn recherche_souple() {
 }
 
 #[test]
+fn notification_des_amis() {
+    let ami = |id, state, game: &str| Friend { id, name: format!("Ami {id}"), state, game: game.into(), ..Default::default() };
+    let avant = [ami(1, Some(1), ""), ami(2, None, ""), ami(3, Some(1), "Steep"), ami(4, Some(1), "Steep")];
+    let apres = [ami(1, Some(1), "Doom"), ami(2, Some(1), "Doom"), ami(3, Some(1), "Steep"), ami(4, Some(1), "Doom")];
+    let j = viennent_de_jouer(&avant, &apres);
+    assert_eq!(j.iter().map(|j| j.0.as_str()).collect::<Vec<_>>(), ["Ami 1", "Ami 4"], "ni un statut inconnu avant, ni le même jeu");
+    assert_eq!(texte_notif(&j), Some(("2 amis jouent".into(), "Ami 1 : Doom\nAmi 4 : Doom".into())));
+    assert_eq!(texte_notif(&j[..1]), Some(("Ami 1".into(), "Joue à Doom".into())));
+    assert_eq!(texte_notif(&[]), None);
+}
+
+#[test]
 fn jeux_mis_a_jour() {
     let jeu = |id: &str, version: &str| Game { id: id.into(), name: id.to_uppercase(), installed: true, version: version.into(), ..Default::default() };
     let mut st = State::default();
@@ -295,7 +307,7 @@ fn statut_public_des_amis() {
     let jeu = r#"<div class="miniprofile_gamesection"><img src="https://x/apps/730/logo.jpg"><span class="miniprofile_game_name">Tom &amp; Jerry</span></div>"#;
     assert_eq!(parse_mini(&page("in-game", jeu)), Some((1, "Tom & Jerry".into(), "730".into())));
     assert_eq!(parse_mini("<html>Erreur</html>"), None);
-    assert_eq!((periode(true, 0), periode(false, 0), periode(true, 2)), (Some(60), Some(120), None));
+    assert_eq!((periode(true, 0, true), periode(false, 0, false), periode(true, 2, false), periode(false, 2, true)), (Some(60), Some(120), None, Some(120)));
 }
 
 #[test]

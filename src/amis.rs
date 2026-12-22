@@ -16,12 +16,32 @@ pub(crate) struct Friend {
 /// 0 : Vrac est au premier plan, 1 : derrière, 2 : réduit.
 pub(crate) static VEILLE: AtomicU8 = AtomicU8::new(0);
 
-/// Secondes entre deux lectures du statut des amis ; rien quand la fenêtre est réduite.
-pub(crate) fn periode(cle: bool, veille: u8) -> Option<u64> {
+/// Réglages « Prévenir quand un ami lance un jeu » : dans Vrac, et dans Windows quand Vrac est réduit.
+pub(crate) static ANNONCE: AtomicBool = AtomicBool::new(false);
+pub(crate) static ANNONCE_REDUIT: AtomicBool = AtomicBool::new(false);
+
+/// Les amis qui viennent de lancer un jeu entre deux lectures : (nom, jeu).
+pub(crate) fn viennent_de_jouer(avant: &[Friend], apres: &[Friend]) -> Vec<(String, String)> {
+    let joue = |f: &&Friend| f.state.is_some_and(|s| s > 0) && !f.game.is_empty();
+    apres.iter().filter(joue).filter(|f| avant.iter().any(|a| a.id == f.id && a.state.is_some() && a.game != f.game)).map(|f| (f.name.clone(), f.game.clone())).collect()
+}
+
+/// (titre, texte) de la notification de Windows.
+pub(crate) fn texte_notif(joueurs: &[(String, String)]) -> Option<(String, String)> {
+    match joueurs {
+        [] => None,
+        [(nom, jeu)] => Some((nom.clone(), format!("Joue à {jeu}"))),
+        _ => Some((format!("{} amis jouent", joueurs.len()), joueurs.iter().map(|(n, j)| format!("{n} : {j}")).collect::<Vec<_>>().join("\n"))),
+    }
+}
+
+/// Secondes entre deux lectures du statut des amis. Fenêtre réduite : rien, sauf pour prévenir dans Windows.
+pub(crate) fn periode(cle: bool, veille: u8, prevenir: bool) -> Option<u64> {
     match (veille, cle) {
         (0, true) => Some(60),
         (0, false) => Some(120),
         (1, _) => Some(300),
+        _ if prevenir => Some(120),
         _ => None,
     }
 }
@@ -274,6 +294,7 @@ fn public_friends(mut amis: Vec<Friend>, rates: &mut HashMap<u64, u8>) -> Option
 
 pub(crate) enum FriendsMsg {
     List(Vec<Friend>, bool),
+    Jouent(Vec<(String, String)>),
     Error(String),
 }
 
@@ -303,6 +324,17 @@ pub(crate) fn spawn_friends(ctx: egui::Context, key: String, sans_cle: bool, gen
             let lu = if key.is_empty() { public_friends(connus.clone(), &mut rates).ok_or_else(|| "Statut des amis indisponible : Steam ne répond pas.".to_string()) } else { api_friends(&key, me) };
             let (m, stop) = match lu {
                 Ok(v) => {
+                    // Décidé ici : une fenêtre réduite ne redessine plus rien.
+                    let joueurs = viennent_de_jouer(&connus, &v);
+                    if plat::fenetre_reduite() {
+                        if let Some((titre, texte)) = texte_notif(&joueurs).filter(|_| ANNONCE_REDUIT.load(Relaxed)) {
+                            #[cfg(feature = "essais")]
+                            essais::note(&format!("notification {titre} / {texte}"));
+                            plat::notifie(titre, texte);
+                        }
+                    } else if ANNONCE.load(Relaxed) && !joueurs.is_empty() {
+                        send(FriendsMsg::Jouent(joueurs));
+                    }
                     connus = v.clone();
                     (FriendsMsg::List(v, true), false)
                 }
@@ -315,12 +347,12 @@ pub(crate) fn spawn_friends(ctx: egui::Context, key: String, sans_cle: bool, gen
                 return;
             }
             let mut attente = 0;
-            while periode(!key.is_empty(), VEILLE.load(Relaxed)).is_none_or(|p| attente < p) {
+            while periode(!key.is_empty(), if plat::fenetre_reduite() { 2 } else { VEILLE.load(Relaxed) }, ANNONCE_REDUIT.load(Relaxed)).is_none_or(|p| attente < p) {
                 if generation.load(Relaxed) != mine {
                     return;
                 }
                 std::thread::sleep(std::time::Duration::from_secs(1));
-                attente += 1;
+                attente += if cfg!(feature = "essais") { 10 } else { 1 };
             }
         }
     });

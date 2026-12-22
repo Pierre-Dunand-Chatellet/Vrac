@@ -332,6 +332,13 @@ impl App {
             self.restart_friends(&ctx);
         }
         *dirty |= ui.checkbox(&mut self.st.amis_annonce, "Prévenir dans Vrac quand un ami lance un jeu").changed();
+        if cfg!(windows) {
+            *dirty |= ui.add_enabled(self.st.amis_annonce, egui::Checkbox::new(&mut self.st.amis_windows, "Et par une notification de Windows quand Vrac est réduit")).changed();
+            #[cfg(windows)]
+            if self.st.amis_annonce && self.st.amis_windows && notif::coupees() {
+                ui.label(RichText::new("Les notifications sont coupées dans Windows : Paramètres > Système > Notifications.").color(accent));
+            }
+        }
         ui.add_space(4.0);
         let mut apply = false;
         ui.horizontal(|ui| {

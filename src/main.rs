@@ -13,6 +13,8 @@ mod images;
 mod jeux;
 mod manette;
 mod modele;
+#[cfg(windows)]
+mod notif;
 mod nouveautes;
 mod pages;
 mod plat;

@@ -83,6 +83,7 @@ impl Essais {
                     note(&format!("photo {p}"));
                 })));
             }
+            "reduit" => ctx.send_viewport_cmd(egui::ViewportCommand::Minimized(true)),
             "ferme" => ctx.send_viewport_cmd(egui::ViewportCommand::Close),
             _ => note(&format!("commande inconnue : {l}")),
         }

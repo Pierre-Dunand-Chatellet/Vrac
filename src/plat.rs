@@ -745,12 +745,27 @@ pub fn native_window(cc: &eframe::CreationContext<'_>) -> isize {
         use raw_window_handle::{HasWindowHandle, RawWindowHandle};
         if let Ok(h) = cc.window_handle() {
             if let RawWindowHandle::Win32(w) = h.as_raw() {
+                crate::notif::FENETRE.store(w.hwnd.get(), std::sync::atomic::Ordering::Relaxed);
                 return w.hwnd.get();
             }
         }
     }
     let _ = cc;
     0
+}
+
+/// Vrac est-il réduit dans la barre des tâches ? (Windows seulement.)
+pub fn fenetre_reduite() -> bool {
+    #[cfg(windows)]
+    return crate::notif::reduite();
+    #[cfg(not(windows))]
+    false
+}
+
+/// Notification du système (Windows seulement pour l'instant).
+pub fn notifie(_titre: String, _texte: String) {
+    #[cfg(windows)]
+    crate::notif::montre(_titre, _texte);
 }
 
 /// Windows 11 : flou « Acrylique » derrière la fenêtre (et barre de titre sombre).
