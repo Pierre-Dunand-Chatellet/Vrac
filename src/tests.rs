@@ -277,6 +277,15 @@ fn souris_dans_une_carte() {
 }
 
 #[test]
+fn onglets_en_trop_ranges() {
+    let l = [60.0; 6];
+    assert_eq!(onglets_visibles(&l, 0, 400.0), [true; 6]);
+    assert_eq!(onglets_visibles(&l, 0, 250.0), [true, true, false, false, false, true]);
+    assert_eq!(onglets_visibles(&l, 3, 250.0), [true, false, false, true, false, true], "l'onglet ouvert reste");
+    assert_eq!(onglets_visibles(&l, 2, 10.0), [false, false, true, false, false, true], "jamais moins que l'ouvert et Tout");
+}
+
+#[test]
 fn quoi_de_neuf() {
     assert_eq!(HISTORIQUE[0].version, env!("CARGO_PKG_VERSION"), "ajouter la nouvelle version à l'historique");
     assert!(HISTORIQUE.windows(2).all(|v| numero(v[0].version) > numero(v[1].version)), "historique mal rangé");

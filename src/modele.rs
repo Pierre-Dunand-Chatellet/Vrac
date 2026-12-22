@@ -24,7 +24,6 @@ pub(crate) const ROUGE: Color32 = ACCENTS[1].0;
 pub(crate) const FOND: Color32 = Color32::from_rgb(0x0f, 0x10, 0x12);
 pub(crate) const SURFACE: Color32 = Color32::from_rgb(0x19, 0x1b, 0x1f);
 pub(crate) const DOUX: Color32 = Color32::from_rgb(0xb4, 0xb7, 0xbe);
-pub(crate) const BARRE: Color32 = Color32::from_rgb(0x0a, 0x0b, 0x0d);
 pub(crate) const GRIS_SUR_BLANC: Color32 = Color32::from_rgb(0x5b, 0x5f, 0x68);
 pub(crate) const EN_LIGNE: Color32 = Color32::from_rgb(0x57, 0xcb, 0xde);
 pub(crate) const EN_JEU: Color32 = Color32::from_rgb(0x90, 0xd4, 0x4f);

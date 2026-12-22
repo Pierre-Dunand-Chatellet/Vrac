@@ -52,7 +52,7 @@ Astuces
   - Clic droit sur un jeu : dossier, page du magasin, pochette perso, masquer, désinstaller.
 
 Ça ne marche pas ?
-  Ouvre les Réglages (roue en bas à gauche), section Diagnostic : elle dit ce que l'appli a trouvé (Steam,
+  Ouvre les Réglages (roue en haut à gauche), section Diagnostic : elle dit ce que l'appli a trouvé (Steam,
   compte). Si « bibliothèque illisible » s'affiche : Steam a changé le format de son cache ;
   seuls les jeux installés sont listés, il faut une mise à jour de Vrac.
   Dis-le sur https://github.com/Pierre-Dunand-Chatellet/Vrac/issues

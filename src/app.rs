@@ -264,7 +264,6 @@ impl App {
             (true, false) => 250.0 - 90.0 * t,
         };
         FOND_A.store(f.round() as u8, Relaxed);
-        BARRE_A.store((f + (255.0 - f) * 0.27).round() as u8, Relaxed);
     }
 
     pub(crate) fn restart_friends(&mut self, ctx: &egui::Context) {
@@ -764,73 +763,6 @@ impl eframe::App for App {
         }
 
         let dispo = self.st.disposition;
-        if dispo == CLASSIQUE {
-        egui::Panel::left("nav")
-            .exact_size(64.0)
-            .resizable(false)
-            .show_separator_line(false)
-            .frame(egui::Frame::new().fill(barre()).inner_margin(egui::Margin::symmetric(10, 14)))
-            .show(root, |ui| {
-                ui.spacing_mut().item_spacing = Vec2::new(0.0, 8.0);
-                let ind_shape = ui.painter().add(egui::Shape::Noop);
-                let mut icons: Vec<(egui::Rect, Dessin, f32)> = vec![];
-                let mut refresh = None;
-                let mut pages: Vec<(usize, egui::Rect)> = vec![];
-                ui.vertical_centered(|ui| {
-                    for (page, tip, draw) in [(PAGE_JEUX, "Jeux", draw_grid as Dessin), (PAGE_PROFIL, "Profil", draw_person)] {
-                        let (resp, h) = nav_button(ui, Some(self.st.page == page), tip);
-                        icons.push((resp.rect, draw, h));
-                        pages.push((page, resp.rect));
-                        if resp.clicked() {
-                            self.st.page = page;
-                            self.sel = None;
-                            dirty = true;
-                        }
-                    }
-                    let scanning = self.scan_rx.is_some();
-                    let (resp, h) = nav_button(ui, None, if scanning { "Recherche des jeux…" } else { "Rescanner les bibliothèques (F5)" });
-                    refresh = Some((resp.rect, h));
-                    if resp.clicked() {
-                        rescan = true;
-                        manual = true;
-                    }
-                });
-                ui.with_layout(Layout::bottom_up(Align::Center), |ui| {
-                    let (resp, h) = nav_button(ui, Some(self.st.page == PAGE_REGLAGES), "Réglages");
-                    icons.push((resp.rect, draw_gear, h));
-                    pages.push((PAGE_REGLAGES, resp.rect));
-                    if resp.clicked() {
-                        self.st.page = PAGE_REGLAGES;
-                        self.sel = None;
-                        dirty = true;
-                    }
-                    if cfg!(windows) {
-                        let (resp, h) = nav_button(ui, None, "Plein écran, pour la manette (F11)");
-                        icons.push((resp.rect, draw_tele, h));
-                        if resp.clicked() {
-                            self.bascule_grand(ctx);
-                        }
-                    }
-                });
-                let page = self.st.page;
-                let ind = pages.iter().find(|p| p.0 == page).map(|p| indicator(ui.ctx(), egui::Id::unique("nav"), page, p.1, 0.22));
-                if let Some(r) = ind {
-                    ui.painter().set(ind_shape, egui::Shape::rect_filled(r, 12.0, Color32::WHITE));
-                }
-                for (r, draw, h) in icons {
-                    let cov = ind.map_or(0.0, |i| overlap(i, r));
-                    draw(ui.painter(), r.center(), mix(mix(DOUX, Color32::WHITE, h), FOND, cov));
-                }
-                if let Some((r, h)) = refresh {
-                    let col = mix(DOUX, Color32::WHITE, h);
-                    match self.spin(ui.ctx(), time) {
-                        Some(angle) => draw_refresh_turned(&ui.painter().clone().with_clip_rect(r), r.center(), col, angle),
-                        None => draw_refresh(ui.painter(), r.center(), col),
-                    }
-                }
-            });
-        }
-
         let typed: String = ctx.input(|i| i.events.iter().filter_map(|e| if let egui::Event::Text(t) = e { Some(t.as_str()) } else { None }).collect());
         let escape = ctx.input(|i| i.key_pressed(egui::Key::Escape));
         let search_had_focus = ctx.memory(|m| m.focused() == Some(egui::Id::unique("recherche")));
@@ -995,10 +927,11 @@ impl eframe::App for App {
                 area = area.vertical_scroll_offset(0.0);
             }
             let vitrine = self.en_vitrine() && page == PAGE_JEUX && n > 0;
+            let mut a_la_main = false;
             if vitrine {
                 let depart = vedette.and_then(|v| order.iter().position(|&i| i == v));
                 let clavier = !popup && !search_focused && ctx.memory(|m| m.focused().is_none());
-                act = self.vitrine(ui, full, &order, depart, clavier, popup, accent, time, &mut dirty, &mut rescan);
+                act = self.vitrine(ui, full, &order, depart, clavier, popup, accent, time, &mut dirty, &mut a_la_main);
                 if search_focused && !popup {
                     if ctx.input(|i| i.key_pressed(egui::Key::Enter)) && !q.is_empty() {
                         launch = Some(order[self.sel.unwrap_or(0).min(n - 1)]);
@@ -1014,9 +947,9 @@ impl eframe::App for App {
                 let r = egui::Rect::from_center_size(egui::pos2(full.center().x, full.min.y + BARRE_H + 40.0), Vec2::new(w, 80.0));
                 let mut u = ui.new_child(egui::UiBuilder::new().max_rect(r));
                 dirty |= self.avis(&mut u, accent);
-            } else if dispo == COLLAGE && page == PAGE_JEUX {
+            } else if page == PAGE_JEUX {
                 if let Some(i) = vedette {
-                    self.fond_collage(ui, full, i, time);
+                    self.fond_jeu(ui, full, i, time);
                 }
             }
             let tuiles = std::mem::take(&mut self.tuiles);
@@ -1135,49 +1068,8 @@ impl eframe::App for App {
                     }
                     for (bi, (title, list)) in blocks.iter().enumerate() {
                         if bi == 0 {
-                            ui.horizontal_wrapped(|ui| {
-                                ui.spacing_mut().item_spacing = Vec2::new(8.0, 8.0);
-                                ui.label(RichText::new(title.as_str()).font(FontId::new(20.0, gras())).color(Color32::WHITE));
-                                if !list.is_empty() {
-                                    ui.label(RichText::new(list.len().to_string()).size(16.0).color(DOUX));
-                                }
-                                ui.add_space(14.0);
-                                let sorts = [(2usize, "Temps de jeu"), (1, "Récents"), (0, "A–Z"), (3, "Taille")];
-                                let items: Vec<(&str, Option<usize>)> = sorts.iter().map(|s| (s.1, None)).collect();
-                                let on = sorts.iter().position(|s| s.0 == self.st.sort);
-                                if let Some(k) = pill_row(ui, egui::Id::unique("tri"), &items, on, SURFACE, egui::Role::RadioButton) {
-                                    self.st.sort = sorts[k].0;
-                                    self.sel = None;
-                                    dirty = true;
-                                }
-                                let (d, _) = ui.allocate_exact_size(Vec2::new(18.0, 34.0), Sense::hover());
-                                ui.painter().vline(d.center().x, d.center().y - 10.0..=d.center().y + 10.0, egui::Stroke::new(1.0, Color32::from_white_alpha(40)));
-                                let mut filters = vec![("Tous", Filter::All), ("Installés", Filter::Installed), ("Favoris", Filter::Fav)];
-                                if self.st.hidden.is_empty() && self.filter == Filter::Hidden {
-                                    self.filter = Filter::All;
-                                } else if !self.st.hidden.is_empty() {
-                                    filters.push(("Masqués", Filter::Hidden));
-                                }
-                                let items: Vec<(&str, Option<usize>)> = filters.iter().map(|f| (f.0, None)).collect();
-                                let on = filters.iter().position(|f| f.1 == self.filter);
-                                if let Some(k) = pill_row(ui, egui::Id::unique("filtre"), &items, on, Color32::TRANSPARENT, egui::Role::RadioButton) {
-                                    self.filter = filters[k].1;
-                                    self.sel = None;
-                                }
-                                if dispo == CLASSIQUE && tab == TOUT && q.is_empty() && self.collection.is_none() && onglets.len() > 2 {
-                                    let (d, _) = ui.allocate_exact_size(Vec2::new(18.0, 34.0), Sense::hover());
-                                    ui.painter().vline(d.center().x, d.center().y - 10.0..=d.center().y + 10.0, egui::Stroke::new(1.0, Color32::from_white_alpha(40)));
-                                    if let Some(k) = pill_row(ui, egui::Id::unique("groupes"), &[("Par plateforme", None), ("Mélangés", None)], Some(self.st.melange as usize), Color32::TRANSPARENT, egui::Role::RadioButton) {
-                                        self.st.melange = k == 1;
-                                        self.sel = None;
-                                        dirty = true;
-                                    }
-                                }
-                                if q.is_empty() && self.candidats.len() > 1 && icon_pill(ui, draw_dice, "Au hasard").on_hover_text("Propose un jeu installé parmi ceux affichés, sans le lancer").clicked() {
-                                    self.tire_au_sort(ctx);
-                                    self.remonte = true;
-                                }
-                            });
+                            let groupes = dispo == CLASSIQUE && tab == TOUT && q.is_empty() && self.collection.is_none() && onglets.len() > 2;
+                            self.barre_outils(ui, title, list.len(), groupes, q.is_empty(), time, &mut dirty, &mut a_la_main);
                             if q.is_empty() && !self.st.collections.is_empty() {
                                 dirty |= self.rangee_collections(ui);
                             }
@@ -1219,6 +1111,9 @@ impl eframe::App for App {
                 });
             }));
 
+            if a_la_main {
+                (rescan, manual) = (true, true);
+            }
             let off = scroll.map_or(0.0, |s| s.state.clamped_offset().y);
             let bar = egui::Rect::from_min_size(full.min, Vec2::new(full.width(), BARRE_H));
             let voile = if vedette.is_some() || vitrine { (off / 120.0).clamp(0.0, 1.0) } else { 1.0 };
@@ -1236,20 +1131,42 @@ impl eframe::App for App {
             let mut bar_ui = ui.new_child(egui::UiBuilder::new().max_rect(inner).layout(Layout::left_to_right(Align::Center)));
             bar_ui.spacing_mut().item_spacing = Vec2::new(10.0, 0.0);
             let dark = SURFACE.gamma_multiply(0.92);
-            if dispo != CLASSIQUE {
-                dirty |= self.navigation_haut(&mut bar_ui, ctx);
-                bar_ui.spacing_mut().item_spacing.x = 10.0;
-            }
+            dirty |= self.navigation_haut(&mut bar_ui, ctx);
+            bar_ui.spacing_mut().item_spacing.x = 10.0;
             if page == PAGE_JEUX {
-                let tabs: Vec<(usize, &str)> = onglets.iter().map(|&n| (n, nom_plateforme(n))).collect();
+                let avec_nombre = inner.width() > 1200.0;
+                let largeurs: Vec<f32> = onglets.iter().map(|&n| {
+                    let mot = |t: String, f| bar_ui.painter().layout_no_wrap(t, f, Color32::WHITE).size().x;
+                    mot(nom_plateforme(n).into(), FontId::new(14.0, gras())) + if avec_nombre { 41.0 + mot(counts[n].to_string(), FontId::proportional(13.0)) } else { 24.0 }
+                }).collect();
+                // À droite : la recherche, les amis et les boutons de la fenêtre.
+                let place = inner.max.x - bar_ui.cursor().min.x - if cfg!(windows) { 440.0 } else { 300.0 };
+                let garde = onglets_visibles(&largeurs, onglets.iter().position(|&n| n == tab).unwrap_or(0), place);
+                let tabs: Vec<(usize, &str)> = onglets.iter().zip(&garde).filter(|o| *o.1).map(|(&n, _)| (n, nom_plateforme(n))).collect();
+                let caches: Vec<usize> = onglets.iter().zip(&garde).filter(|o| !*o.1).map(|(&n, _)| n).collect();
+                let mut choisi = None;
                 let start = bar_ui.cursor().min;
                 let shape = bar_ui.painter().add(egui::Shape::Noop);
                 bar_ui.add_space(4.0);
                 bar_ui.spacing_mut().item_spacing.x = 2.0;
-                let items: Vec<(&str, Option<usize>)> = tabs.iter().map(|t| (t.1, (tabs.len() < 5 && dispo == CLASSIQUE || inner.width() > 1200.0).then_some(counts[t.0]))).collect();
+                let items: Vec<(&str, Option<usize>)> = tabs.iter().map(|t| (t.1, avec_nombre.then_some(counts[t.0]))).collect();
                 let on = tabs.iter().position(|t| t.0 == tab);
                 if let Some(k) = pill_row(&mut bar_ui, egui::Id::unique("onglets"), &items, on, Color32::TRANSPARENT, egui::Role::Tab) {
-                    self.st.tab = tabs[k].0;
+                    choisi = Some(tabs[k].0);
+                }
+                if !caches.is_empty() {
+                    let b = bar_ui.add(egui::Button::new(RichText::new(format!("+{}", caches.len())).font(FontId::new(14.0, gras())).color(Color32::WHITE)).fill(Color32::TRANSPARENT).stroke(egui::Stroke::NONE).min_size(Vec2::new(40.0, 34.0)).corner_radius(17.0)).on_hover_text("Les autres plateformes");
+                    egui::Popup::menu(&b).show(|ui| {
+                        ui.set_min_width(150.0);
+                        for &n in &caches {
+                            if ui.button(format!("{}  {}", nom_plateforme(n), counts[n])).clicked() {
+                                choisi = Some(n);
+                            }
+                        }
+                    });
+                }
+                if let Some(n) = choisi {
+                    self.st.tab = n;
                     self.collection = None;
                     self.sel = None;
                     self.query.clear();

@@ -45,14 +45,9 @@ pub(crate) fn apply_theme(ctx: &egui::Context, accent: Color32) {
 pub(crate) static MOUVEMENT: AtomicU8 = AtomicU8::new(0);
 /// Opacité du fond de la fenêtre (255 = opaque, moins quand le fond est transparent).
 pub(crate) static FOND_A: AtomicU8 = AtomicU8::new(255);
-pub(crate) static BARRE_A: AtomicU8 = AtomicU8::new(255);
 
 pub(crate) fn fond() -> Color32 {
     FOND.gamma_multiply(FOND_A.load(Relaxed) as f32 / 255.0)
-}
-
-pub(crate) fn barre() -> Color32 {
-    BARRE.gamma_multiply(BARRE_A.load(Relaxed) as f32 / 255.0)
 }
 
 pub(crate) fn transparent() -> bool {
@@ -404,6 +399,19 @@ pub(crate) fn window_buttons(ui: &mut egui::Ui, maximized: bool) {
     }
     ui.add_space(6.0);
     ui.spacing_mut().item_spacing.x = 10.0;
+}
+
+/// Les onglets qui tiennent dans `place`. On garde toujours l'onglet ouvert et « Tout », le dernier.
+pub(crate) fn onglets_visibles(largeurs: &[f32], actif: usize, place: f32) -> Vec<bool> {
+    let mut garde = vec![true; largeurs.len()];
+    let total = |g: &[bool]| largeurs.iter().zip(g).filter(|l| *l.1).map(|l| l.0).sum::<f32>() + if g.contains(&false) { 42.0 } else { 0.0 };
+    for k in (0..largeurs.len().saturating_sub(1)).rev() {
+        if total(&garde) <= place {
+            break;
+        }
+        garde[k] = k == actif;
+    }
+    garde
 }
 
 pub(crate) fn pill_row(ui: &mut egui::Ui, id: egui::Id, items: &[(&str, Option<usize>)], active: Option<usize>, idle: Color32, role: egui::Role) -> Option<usize> {

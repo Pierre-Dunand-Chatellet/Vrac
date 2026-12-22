@@ -14,6 +14,8 @@ pub(crate) const DISPOSITIONS: [(&str, &str); 4] = [
     ("Collage", "Un mur d'images de tailles différentes, pour tout voir d'un coup."),
 ];
 
+const TRIS: [(usize, &str); 4] = [(2, "Temps de jeu"), (1, "Récents"), (0, "A–Z"), (3, "Taille")];
+
 /// Le glissement d'un jeu à l'autre, en position dans la liste (1,5 : entre le deuxième et le troisième).
 #[derive(Default)]
 pub(crate) struct Glisse {
@@ -443,6 +445,77 @@ impl App {
         gradient(p, egui::Rect::from_min_max(egui::pos2(full.min.x, bas - zone.height() * 0.4), zone.max), t, FOND, false);
     }
 
+    fn choix_tri(&mut self, ui: &mut egui::Ui) -> bool {
+        let mut change = false;
+        ui.label(RichText::new("Trier").color(DOUX));
+        for (n, t) in TRIS {
+            if ui.radio(self.st.sort == n, t).clicked() {
+                self.st.sort = n;
+                self.sel = None;
+                change = true;
+            }
+        }
+        change
+    }
+
+    /// Au-dessus de la grille et du collage : le titre et les filtres à gauche, le tri, le hasard et Rescanner à droite.
+    #[allow(clippy::too_many_arguments)]
+    pub(crate) fn barre_outils(&mut self, ui: &mut egui::Ui, nom: &str, combien: usize, groupes: bool, sans_recherche: bool, time: f64, dirty: &mut bool, rescan: &mut bool) {
+        let ctx = ui.ctx().clone();
+        let court = ui.available_width() < 1100.0;
+        ui.horizontal(|ui| {
+            ui.set_height(44.0);
+            ui.spacing_mut().item_spacing.x = 8.0;
+            ui.label(RichText::new(nom).font(FontId::new(22.0, gras())).color(Color32::WHITE));
+            if combien > 0 {
+                ui.label(RichText::new(combien.to_string()).size(16.0).color(DOUX));
+            }
+            ui.add_space(10.0);
+            let mut filtres = vec![("Tous", Filter::All), ("Installés", Filter::Installed), ("Favoris", Filter::Fav)];
+            if !self.st.hidden.is_empty() {
+                filtres.push(("Masqués", Filter::Hidden));
+            } else if self.filter == Filter::Hidden {
+                self.filter = Filter::All;
+            }
+            let items: Vec<(&str, Option<usize>)> = filtres.iter().map(|f| (f.0, None)).collect();
+            let on = filtres.iter().position(|f| f.1 == self.filter);
+            if let Some(k) = pill_row(ui, egui::Id::unique("filtre"), &items, on, Color32::TRANSPARENT, egui::Role::RadioButton) {
+                self.filter = filtres[k].1;
+                self.sel = None;
+            }
+            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                let (resp, h) = nav_button(ui, None, if self.scan_rx.is_some() { "Recherche des jeux…" } else { "Rescanner les bibliothèques (F5)" });
+                *rescan |= resp.clicked();
+                let (r, col) = (resp.rect, mix(Color32::from_gray(215), Color32::WHITE, h));
+                match self.spin(&ctx, time) {
+                    Some(angle) => draw_refresh_turned(&ui.painter().clone().with_clip_rect(r), r.center(), col, angle),
+                    None => draw_refresh(ui.painter(), r.center(), col),
+                }
+                let tri = TRIS.iter().find(|t| t.0 == self.st.sort).map_or("", |t| t.1);
+                let menu = icon_pill(ui, draw_tri, &if court { tri.to_string() } else { format!("Tri : {}", tri.to_lowercase().replace("a–z", "A–Z")) }).on_hover_text("Changer l'ordre des jeux");
+                egui::Popup::menu(&menu).show(|ui| {
+                    ui.set_min_width(170.0);
+                    *dirty |= self.choix_tri(ui);
+                    if groupes {
+                        ui.separator();
+                        ui.label(RichText::new("Ranger").color(DOUX));
+                        for (melange, t) in [(false, "Par plateforme"), (true, "Tout mélangé")] {
+                            if ui.radio(self.st.melange == melange, t).clicked() {
+                                self.st.melange = melange;
+                                self.sel = None;
+                                *dirty = true;
+                            }
+                        }
+                    }
+                });
+                if sans_recherche && self.candidats.len() > 1 && icon_pill(ui, draw_dice, if court { "Hasard" } else { "Au hasard" }).on_hover_text("Propose un jeu installé parmi ceux affichés, sans le lancer").clicked() {
+                    self.tire_au_sort(&ctx);
+                    self.remonte = true;
+                }
+            });
+        });
+    }
+
     /// « Au hasard » et le menu de tri, dans un coin libre.
     fn outils_vitrine(&mut self, ui: &mut egui::Ui, full: egui::Rect, scene: bool, dirty: &mut bool, rescan: &mut bool) {
         let ctx = ui.ctx().clone();
@@ -454,14 +527,7 @@ impl App {
         let menu = icon_pill(&mut u, draw_tri, if court { "Trier" } else { "Trier et filtrer" });
         egui::Popup::menu(&menu).show(|ui| {
             ui.set_min_width(190.0);
-            ui.label(RichText::new("Trier").color(DOUX));
-            for (n, t) in [(2usize, "Temps de jeu"), (1, "Récents"), (0, "A–Z"), (3, "Taille")] {
-                if ui.radio(self.st.sort == n, t).clicked() {
-                    self.st.sort = n;
-                    self.sel = None;
-                    *dirty = true;
-                }
-            }
+            *dirty |= self.choix_tri(ui);
             ui.separator();
             ui.label(RichText::new("Afficher").color(DOUX));
             let masques = !self.st.hidden.is_empty();
@@ -489,15 +555,16 @@ impl App {
         }
     }
 
-    /// Derrière le collage : la lumière du jeu en vedette, très sombre.
-    pub(crate) fn fond_collage(&mut self, ui: &mut egui::Ui, full: egui::Rect, i: usize, time: f64) {
+    /// Derrière la grille et le collage : la lumière du jeu en vedette, très sombre.
+    pub(crate) fn fond_jeu(&mut self, ui: &mut egui::Ui, full: egui::Rect, i: usize, time: f64) {
         let g = self.games[i].clone();
         let cle = format!("flou:{}", g.id);
         let tex = self.image(time, cle.clone(), Kind::Hero, || (vec![], g.hero.iter().cloned().chain(Self::cover_srcs(&g)).collect()));
         let a = self.alpha(ui.ctx(), &cle);
-        ui.painter().rect_filled(full, 0.0, FOND);
+        // Fenêtre transparente : la lumière se pose en voile, pour laisser voir derrière.
+        let teinte = if transparent() { Color32::from_gray(150).gamma_multiply(0.4 * a) } else { Color32::from_gray(70).gamma_multiply(a) };
         if let Some(t) = tex {
-            quad(ui.painter(), full, [Color32::from_gray(70).gamma_multiply(a); 4], Some((t.id(), cover_uv(t.resolution_vec2(), full))), None);
+            quad(ui.painter(), full, [teinte; 4], Some((t.id(), cover_uv(t.resolution_vec2(), full))), None);
         }
     }
 
@@ -631,15 +698,17 @@ impl App {
         act
     }
 
-    /// Jeux, Profil, Réglages et plein écran, dans la barre du haut quand il n'y a pas de barre à gauche.
+    /// Jeux, Profil, Réglages et plein écran, dans la barre du haut.
     pub(crate) fn navigation_haut(&mut self, ui: &mut egui::Ui, ctx: &egui::Context) -> bool {
         let mut change = false;
         ui.spacing_mut().item_spacing.x = 2.0;
+        let pastille = ui.painter().add(egui::Shape::Noop);
         for (page, nom, dessin) in [(PAGE_JEUX, "Jeux", draw_grid as Dessin), (PAGE_PROFIL, "Profil", draw_person), (PAGE_REGLAGES, "Réglages", draw_gear)] {
             let ici = self.st.page == page;
             let (resp, h) = nav_button(ui, Some(ici), nom);
             if ici {
-                ui.painter().rect_filled(resp.rect.shrink(3.0), 11.0, Color32::WHITE);
+                let r = indicator(ui.ctx(), egui::Id::unique("nav"), page, resp.rect, 0.22);
+                ui.painter().set(pastille, egui::Shape::rect_filled(r.shrink(3.0), 11.0, Color32::WHITE));
             }
             dessin(ui.painter(), resp.rect.center(), if ici { FOND } else { mix(Color32::from_gray(215), Color32::WHITE, h) });
             if resp.clicked() && !ici {
@@ -691,10 +760,9 @@ fn miniature(p: &egui::Painter, e: egui::Rect, n: usize, gris: Color32, accent: 
     let boite = |x: f32, y: f32, w: f32, h: f32, c: Color32| { p.rect_filled(egui::Rect::from_min_size(e.min + Vec2::new(x, y), Vec2::new(w, h)), 3.0, c); };
     match n {
         CLASSIQUE => {
-            boite(8.0, 8.0, 5.0, 76.0, mix(SURFACE, gris, 0.5));
-            boite(20.0, 8.0, 122.0, 34.0, accent);
+            boite(8.0, 8.0, 134.0, 40.0, accent);
             for k in 0..5 {
-                boite(20.0 + k as f32 * 25.0, 48.0, 21.0, 34.0, gris);
+                boite(8.0 + k as f32 * 27.5, 54.0, 24.0, 34.0, gris);
             }
         }
         EVENTAIL | SCENE => {

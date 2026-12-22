@@ -27,13 +27,14 @@ Les LISEZMOI du zip et de l'archive expliquent le reste. Page de présentation :
 ## Ce qu'il fait
 
 - Le dernier jeu lancé occupe le haut de la fenêtre : sa grande image et son logo Steam, son temps de jeu, sa taille, un bouton Jouer et un bouton Favori.
-- Une barre d'icônes à gauche : Jeux, Profil, Rescanner, Réglages.
+- En haut à gauche : Jeux, Profil, Réglages, Plein écran. Le tri, « Au hasard » et Rescanner sont au-dessus des jeux.
+- Quatre dispositions au choix (Réglages > Disposition) : Classique (le dernier jeu en grand, puis la grille), Éventail (des cartes en main), Scène (des boîtiers en relief) et Collage (un mur d'images).
 - Onglets par plateforme, en pilules : Steam, Epic, GOG, EA, Ubisoft, Battle.net, Xbox, Amazon, Autres, Tout. Seules celles qui ont des jeux s'affichent. Réglages > Plateformes : changer leur ordre ou en cacher. Dans « Tout » : jeux rangés par plateforme ou mélangés.
 - Jeux installés et à installer dans deux blocs ; un clic sur un jeu non installé lance son installation.
 - Temps de jeu et dernier lancement lus dans les données de Steam ; tri par temps de jeu, par récents, par taille ou de A à Z ; favoris toujours en premier ; filtres Tous, Installés, Favoris, Masqués. « Au hasard » propose un jeu installé.
 - Collections : clic droit sur un jeu > Collections pour le ranger dans une ou plusieurs listes à soi (« Avec les potes », « À finir »). Elles s'affichent en pilules au-dessus des jeux et mélangent les plateformes. Réglages > Collections pour les renommer ou les supprimer.
 - Temps de jeu hors Steam (Windows) : Vrac chronomètre les jeux des autres plateformes quand on les lance depuis Vrac, même s'il se ferme pendant la partie. Ça se coupe dans Réglages > Au lancement d'un jeu.
-- Plein écran pour la manette (Windows) : F11, le bouton Menu de la manette ou l'écran dans la barre de gauche. Grandes pochettes par rangées (récents, favoris, collections, plateformes), tout se fait à la croix. Réglages : ouvrir Vrac directement dans ce mode.
+- Plein écran pour la manette (Windows) : F11, le bouton Menu de la manette ou l'écran dans la barre du haut. Grandes pochettes par rangées (récents, favoris, collections, plateformes), tout se fait à la croix. Réglages : ouvrir Vrac directement dans ce mode.
 - Amis Steam : leurs avatars en haut à droite, puis la liste rangée en « En jeu », « En ligne » et « Hors ligne », avec une recherche. Bouton Jouer si on a le jeu auquel joue l'ami, avatar de l'ami sur la pochette de ce jeu, clic droit pour écrire, voir le profil ou épingler. Aucune clé nécessaire ; une clé d'API Steam (facultative) donne la vraie liste et un statut plus fréquent.
 - Clic droit : ouvrir le dossier, page du magasin, changer la pochette, masquer, désinstaller.
 - Recherche dans toutes les plateformes, sans se soucier des accents, et par initiales (« cs2 », « gta5 »).

@@ -27,9 +27,7 @@ impl App {
         let star_c = star_rect.center() - Vec2::new(0.0, lift);
         let p = ui.painter();
         let r = 12.0;
-        if lift > 0.0 {
-            p.add(egui::epaint::Shadow { offset: [0, 10], blur: 22, spread: 0, color: Color32::from_black_alpha((120.0 * hover) as u8) }.as_shape(cover, r));
-        }
+        p.add(egui::epaint::Shadow { offset: [0, 6], blur: 18, spread: 0, color: Color32::from_black_alpha((80.0 + 60.0 * hover) as u8) }.as_shape(cover, r));
         if tex.is_none() || tex_a < 1.0 {
             p.rect_filled(cover, r, placeholder(&g.name));
             let initial = g.name.chars().next().unwrap_or('?').to_uppercase().to_string();
@@ -132,8 +130,8 @@ impl App {
         let ctx = ui.ctx().clone();
         let hero_a = self.alpha(&ctx, &format!("hero:{}", g.id));
         let p = ui.painter_at(rect);
-        // Fond transparent : le bas du bandeau s'efface pour laisser voir derrière la fenêtre.
-        let cut = transparent().then_some(rect.max.y - h * 0.55);
+        // Le bas du bandeau s'efface dans la lumière du jeu, ou dans ce qu'il y a derrière la fenêtre.
+        let cut = Some(rect.max.y - h * 0.5);
         quad(&p, rect, [SURFACE; 4], None, cut);
         if hero.is_none() || hero_a < 1.0 {
             let pl = placeholder(&g.name);
@@ -150,9 +148,6 @@ impl App {
         quad(&p, egui::Rect::from_min_max(rect.min, egui::pos2(plateau, rect.max.y)), [ombre; 4], None, cut);
         quad(&p, egui::Rect::from_min_max(egui::pos2(plateau, rect.min.y), egui::pos2(plateau + w * 0.3, rect.max.y)), [ombre, t, t, ombre], None, cut);
         gradient(&p, egui::Rect::from_min_max(rect.min, egui::pos2(rect.max.x, rect.min.y + 120.0)), FOND.gamma_multiply(0.7), t, false);
-        if cut.is_none() {
-            gradient(&p, egui::Rect::from_min_max(egui::pos2(rect.min.x, rect.max.y - h * 0.55), rect.max), t, FOND, false);
-        }
 
         let x0 = rect.min.x + MARGE;
         let btn_y = rect.max.y - (if h < 400.0 { 30.0 } else { 44.0 }) - 46.0;
@@ -171,7 +166,11 @@ impl App {
             "Au hasard"
         } else if last > 0 { "Dernier lancé" } else { "Le plus joué" };
         let menu = self.game_menu(&resp, i);
-        self.fiche(ui, &p, i, egui::pos2(x0, btn_y), Vec2::new(text_w, (h * 0.3).clamp(80.0, 150.0)), Some(label), info.join("  ·  "), tirage, accent, now_t).or(menu)
+        // En défilant, le texte s'arrête sous la barre du haut : elle est translucide et porte des icônes.
+        let haut = ctx.content_rect().min.y + BARRE_H;
+        ui.set_clip_rect(ui.clip_rect().intersect(egui::Rect::everything_below(haut)));
+        let p = ui.painter_at(rect);
+        self.fiche(ui, &p, i, egui::pos2(x0, btn_y), Vec2::new(text_w, (h * 0.3).min(h - 244.0).clamp(70.0, 150.0)), Some(label), info.join("  ·  "), tirage, accent, now_t).or(menu)
     }
 
     /// Le logo du jeu (ou son nom), ses chiffres et ses boutons. `pos` : le coin des boutons ; `place` : largeur du texte, hauteur du logo.

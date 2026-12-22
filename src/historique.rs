@@ -15,6 +15,24 @@ pub(crate) struct Etape {
 /// De la plus récente à la plus ancienne. À compléter à chaque version : un test vérifie que la première est la bonne.
 pub(crate) const HISTORIQUE: &[Etape] = &[
     Etape {
+        version: "0.13.0",
+        nom: Some("0.6"),
+        date: "décembre 2026",
+        blocs: &[
+            ("Nouvelle apparence", &[
+                "La barre de gauche a disparu : Jeux, Profil et Réglages sont en haut, et tes jeux prennent toute la largeur.",
+                "La lumière du dernier jeu lancé éclaire toute la page.",
+                "Une seule ligne de boutons au-dessus des jeux. Le tri est dans un menu.",
+            ]),
+            ("Trois autres dispositions", &[
+                "Éventail : tes jeux en main, comme des cartes.",
+                "Scène : des boîtiers en relief, avec leur reflet.",
+                "Collage : un mur d'images de tailles différentes.",
+                "Tu choisis dans Réglages > Disposition. Classique reste celle de départ.",
+            ]),
+        ],
+    },
+    Etape {
         version: "0.12.0",
         nom: Some("0.5"),
         date: "décembre 2026",

@@ -34,7 +34,7 @@ Ce qu'elle lit et ce qu'elle envoie
   - Pour tout enlever : supprime Vrac.exe et ces deux dossiers « Vrac ».
 
 Les onglets
-  À gauche : Jeux, Profil, Rescanner, Réglages. En haut : une pilule par
+  En haut à gauche : Jeux, Profil, Réglages, Plein écran. Puis une pilule par
   plateforme qui a des jeux, puis Tout. Réglages > Plateformes : changer l'ordre, en cacher.
   - Steam : tous les jeux Steam du compte, dans un seul onglet.
   - Amis : les ronds en haut à droite. Clique dessus pour la liste : en jeu, en
@@ -74,7 +74,7 @@ Astuces
     Effets d'animation, même si on le change pendant qu'elle est ouverte.
 
 Ça ne marche pas ?
-  Ouvre les Réglages (roue en bas à gauche), section Diagnostic : elle dit ce que l'appli a trouvé (Steam,
+  Ouvre les Réglages (roue en haut à gauche), section Diagnostic : elle dit ce que l'appli a trouvé (Steam,
   compte, Epic). Si ton Steam est dans un dossier inhabituel, lance l'appli avec la
   variable d'environnement VRAC_STEAM=le\dossier\de\Steam.
   Si « bibliothèque illisible » s'affiche : Steam a changé le format de son cache ;
