@@ -220,6 +220,8 @@ pub(crate) struct State {
     /// Ouvrir Vrac directement en plein écran manette.
     pub(crate) grand_au_demarrage: bool,
     pub(crate) maj_annonce: bool,
+    /// Dernière version de Vrac dont les nouveautés ont été vues.
+    pub(crate) version_vue: String,
     /// Version de chaque jeu au dernier passage, jeux mis à jour depuis (et quand), mises à jour en attente déjà dites.
     pub(crate) versions: HashMap<String, String>,
     pub(crate) maj: HashMap<String, u64>,
@@ -227,7 +229,7 @@ pub(crate) struct State {
 }
 impl Default for State {
     fn default() -> Self {
-        State { favs: HashSet::new(), last: HashMap::new(), accent: 0, couleur: None, card_w: 170.0, page: 0, tab: 0, sort: 2, hidden: HashSet::new(), on_launch: 0, win: None, maximized: false, custom: vec![], api_key: String::new(), motion: Some(0), effects: true, transparence: 0.5, plateformes: ordre_plateformes(&[]), plateformes_cachees: HashSet::new(), melange: false, amis_epingles: HashSet::new(), amis_statut: true, amis_annonce: true, amis_windows: true, nouvelle_version: true, version_ignoree: String::new(), collections: vec![], compter: true, grand_au_demarrage: false, maj_annonce: true, versions: HashMap::new(), maj: HashMap::new(), maj_attente: HashSet::new() }
+        State { favs: HashSet::new(), last: HashMap::new(), accent: 0, couleur: None, card_w: 170.0, page: 0, tab: 0, sort: 2, hidden: HashSet::new(), on_launch: 0, win: None, maximized: false, custom: vec![], api_key: String::new(), motion: Some(0), effects: true, transparence: 0.5, plateformes: ordre_plateformes(&[]), plateformes_cachees: HashSet::new(), melange: false, amis_epingles: HashSet::new(), amis_statut: true, amis_annonce: true, amis_windows: true, nouvelle_version: true, version_ignoree: String::new(), collections: vec![], compter: true, grand_au_demarrage: false, maj_annonce: true, version_vue: String::new(), versions: HashMap::new(), maj: HashMap::new(), maj_attente: HashSet::new() }
     }
 }
 pub(crate) fn state_path() -> PathBuf {

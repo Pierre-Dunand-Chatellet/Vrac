@@ -240,6 +240,20 @@ fn notification_des_amis() {
 }
 
 #[test]
+fn quoi_de_neuf() {
+    assert_eq!(HISTORIQUE[0].version, env!("CARGO_PKG_VERSION"), "ajouter la nouvelle version à l'historique");
+    assert!(HISTORIQUE.windows(2).all(|v| numero(v[0].version) > numero(v[1].version)), "historique mal rangé");
+    let e = |version| Etape { version, nom: None, date: "", blocs: &[] };
+    let liste = [e("0.13.0"), e("0.12.0"), e("0.11.0")];
+    assert_eq!(a_montrer("", false, &liste), None, "première installation");
+    assert_eq!(a_montrer("", true, &liste), Some(Journal::Neuf(2)), "avant la 0.12, la version n'était pas notée");
+    assert_eq!(a_montrer("0.12.0", true, &liste), Some(Journal::Neuf(1)));
+    assert_eq!(a_montrer("0.13.0", true, &liste), None, "déjà vu");
+    assert_eq!(a_montrer("0.14.0", true, &liste), None, "retour à une version plus ancienne");
+    assert_eq!((pour_ici("W:a", true), pour_ici("W:a", false), pour_ici("b", false)), (Some("a"), None, Some("b")));
+}
+
+#[test]
 fn jeux_mis_a_jour() {
     let jeu = |id: &str, version: &str| Game { id: id.into(), name: id.to_uppercase(), installed: true, version: version.into(), ..Default::default() };
     let mut st = State::default();

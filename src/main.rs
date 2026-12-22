@@ -7,6 +7,7 @@ mod collections;
 mod dessin;
 mod epic;
 mod grand;
+mod historique;
 #[cfg(feature = "essais")]
 mod essais;
 mod images;
@@ -32,6 +33,7 @@ use boutiques::*;
 use collections::*;
 use dessin::*;
 use epic::*;
+use historique::*;
 use images::*;
 use jeux::*;
 use manette::*;
@@ -65,6 +67,8 @@ fn main() -> eframe::Result {
     plat::reprend_lanceur();
     // Gardé jusqu'à la fin : une deuxième fenêtre écraserait les réglages de la première.
     let Some(_seul) = plat::seule_instance() else { return Ok(()) };
+    // Avant de lire les réglages : sans eux, c'est une première installation, sans nouveautés à raconter.
+    let deja_installe = state_path().exists() || state_path().with_extension("json.bak").exists();
     let st = load_state();
     let [w, h] = st.win.unwrap_or([1100.0, 720.0]);
     // Windows : 140 px de plus pour les boutons ─ ☐ ✕ de la barre du haut, sinon la recherche recouvre les onglets.
@@ -90,5 +94,5 @@ fn main() -> eframe::Result {
     let opts = eframe::NativeOptions { viewport, renderer: eframe::Renderer::Wgpu, ..Default::default() };
     #[cfg(not(target_os = "macos"))]
     let opts = eframe::NativeOptions { viewport, ..Default::default() };
-    eframe::run_native("Vrac", opts, Box::new(|cc| Ok(Box::new(App::new(cc)))))
+    eframe::run_native("Vrac", opts, Box::new(|cc| Ok(Box::new(App::new(cc, deja_installe)))))
 }

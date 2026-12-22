@@ -394,6 +394,11 @@ impl App {
             }
         }
 
+        ui.add_space(4.0);
+        if ui.button("Historique des mises à jour de Vrac…").clicked() {
+            self.journal = Some(Journal::Tout);
+        }
+
         title(ui, "Diagnostic");
         for (ok, t) in &self.diag {
             ui.label(RichText::new(format!("{}  {t}", if *ok { "OK " } else { "Non" })).color(if *ok { Color32::from_rgb(0x4a, 0xde, 0x80) } else { accent }));

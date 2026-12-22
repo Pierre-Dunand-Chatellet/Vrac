@@ -76,6 +76,7 @@ pub(crate) struct App {
     /// Collection affichée, par son nom.
     pub(crate) collection: Option<String>,
     pub(crate) creation: Option<Creation>,
+    pub(crate) journal: Option<Journal>,
     /// Plein écran manette, et le jeu choisi : (rangée, place dans la rangée).
     pub(crate) grand: bool,
     pub(crate) grand_sel: (usize, usize),
@@ -83,7 +84,7 @@ pub(crate) struct App {
     pub(crate) essais: essais::Essais,
 }
 impl App {
-    pub(crate) fn new(cc: &eframe::CreationContext<'_>) -> Self {
+    pub(crate) fn new(cc: &eframe::CreationContext<'_>, deja_installe: bool) -> Self {
         {
             let mut fonts = egui::FontDefinitions::default();
             let mut ajouter = |nom: &str, octets: &'static [u8]| {
@@ -134,6 +135,10 @@ impl App {
                 drop(key_tx);
                 ctx.request_repaint();
             });
+        }
+        let journal = a_montrer(&st.version_vue, deja_installe, HISTORIQUE);
+        if journal.is_none() {
+            st.version_vue = env!("CARGO_PKG_VERSION").into();
         }
         st.accent = st.accent.min(ACCENTS.len() - 1);
         st.card_w = if st.card_w.is_finite() { st.card_w.clamp(120.0, 260.0) } else { 170.0 };
@@ -216,6 +221,7 @@ impl App {
             ami_cherche: String::new(),
             collection: None,
             creation: None,
+            journal,
             grand: false,
             grand_sel: (0, 0),
             #[cfg(feature = "essais")]
@@ -643,7 +649,7 @@ impl eframe::App for App {
                 FriendsMsg::Error(e) => self.friends_err = Some(e),
             }
         }
-        let popup = egui::Popup::is_any_open(ctx) || self.creation.is_some();
+        let popup = egui::Popup::is_any_open(ctx) || self.creation.is_some() || self.journal.is_some();
         if ctx.input(|i| i.pointer.any_pressed()) {
             self.popup_at_press = popup;
         }
@@ -700,6 +706,7 @@ impl eframe::App for App {
         }
         dirty |= closing;
         dirty |= self.fenetre_creation(ctx);
+        dirty |= self.fenetre_journal(ctx, accent);
         if cfg!(windows) && ctx.input(|i| i.key_pressed(egui::Key::F11)) || (!self.grand && self.boutons.contains(&Bouton::Menu)) {
             self.boutons.clear();
             self.bascule_grand(ctx);
