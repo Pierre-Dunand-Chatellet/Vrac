@@ -198,6 +198,28 @@ impl App {
         }
     }
 
+    /// Boutique, temps de jeu, dernier lancement, mise à jour, amis qui y jouent.
+    pub(crate) fn infos(&self, g: &Game) -> Vec<String> {
+        let mut info: Vec<String> = vec![nom_plateforme(g.group()).trim_end_matches('s').to_string()];
+        if g.playtime > 0 {
+            info.push(format!("{} de jeu", fmt_time(g.playtime)));
+        }
+        if self.last(g) > 0 {
+            info.push(format!("Lancé {}", fmt_ago(self.last(g))));
+        }
+        if !g.installed {
+            info.push("À installer".into());
+        } else if g.update {
+            info.push("Mise à jour en attente".into());
+        } else if self.mis_a_jour(g) {
+            info.push("Mis à jour".into());
+        }
+        if let Some(j) = self.joueurs.get(&g.id) {
+            info.push(format!("{} y joue{}", j.iter().map(|f| f.name.as_str()).collect::<Vec<_>>().join(", "), if j.len() > 1 { "nt" } else { "" }));
+        }
+        info
+    }
+
     /// La grande image du jeu choisi, son logo ou son nom, ses chiffres, l'heure et les amis en ligne.
     fn fond_grand(&mut self, ui: &mut egui::Ui, full: egui::Rect, s: f32, marge: f32, i: usize, time: f64) {
         let g = self.games[i].clone();
@@ -216,23 +238,7 @@ impl App {
         gradient(p, egui::Rect::from_min_max(zone.min, egui::pos2(zone.max.x, zone.min.y + 130.0 * s)), FOND.gamma_multiply(0.7), Color32::TRANSPARENT, false);
 
         let x = full.min.x + marge;
-        let mut info: Vec<String> = vec![nom_plateforme(g.group()).trim_end_matches('s').to_string()];
-        if g.playtime > 0 {
-            info.push(format!("{} de jeu", fmt_time(g.playtime)));
-        }
-        if self.last(&g) > 0 {
-            info.push(format!("Lancé {}", fmt_ago(self.last(&g))));
-        }
-        if !g.installed {
-            info.push("À installer".into());
-        } else if g.update {
-            info.push("Mise à jour en attente".into());
-        } else if self.mis_a_jour(&g) {
-            info.push("Mis à jour".into());
-        }
-        if let Some(j) = self.joueurs.get(&g.id) {
-            info.push(format!("{} y joue{}", j.iter().map(|f| f.name.as_str()).collect::<Vec<_>>().join(", "), if j.len() > 1 { "nt" } else { "" }));
-        }
+        let info = self.infos(&g);
         let bas = full.max.y - 580.0 * s;
         let ig = one_line(p, &info.join("  ·  "), FontId::proportional(24.0 * s), Color32::WHITE, full.width() * 0.6);
         p.galley(egui::pos2(x, bas - ig.size().y), ig, Color32::WHITE);

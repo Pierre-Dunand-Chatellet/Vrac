@@ -290,6 +290,12 @@ pub(crate) fn draw_tele(p: &egui::Painter, c: egui::Pos2, col: Color32) {
     p.line_segment([c + Vec2::new(-5.0, 8.5), c + Vec2::new(5.0, 8.5)], s);
 }
 
+pub(crate) fn draw_tri(p: &egui::Painter, c: egui::Pos2, col: Color32) {
+    for (y, w) in [(-5.0, 7.0), (0.0, 4.5), (5.0, 2.0)] {
+        p.hline(c.x - w..=c.x + w, c.y + y, egui::Stroke::new(2.0, col));
+    }
+}
+
 pub(crate) fn draw_dice(p: &egui::Painter, c: egui::Pos2, col: Color32) {
     p.rect_stroke(egui::Rect::from_center_size(c, Vec2::splat(15.0)), 3.5, egui::Stroke::new(1.7, col), egui::StrokeKind::Inside);
     for d in [Vec2::new(-3.0, -3.0), Vec2::ZERO, Vec2::new(3.0, 3.0)] {

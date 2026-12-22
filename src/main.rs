@@ -23,6 +23,7 @@ mod recherche;
 mod steam;
 mod temps;
 mod version;
+mod vitrine;
 mod vue_amis;
 #[cfg(test)]
 mod tests;
@@ -42,6 +43,7 @@ use recherche::*;
 use steam::*;
 use temps::*;
 use version::*;
+use vitrine::*;
 use eframe::egui::{self, Align, Color32, ColorImage, FontId, Layout, RichText, Sense, TextureHandle, Vec2};
 use serde::{Deserialize, Serialize};
 use std::{

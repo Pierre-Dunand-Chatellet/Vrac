@@ -164,6 +164,11 @@ impl App {
             *dirty |= ui.checkbox(&mut self.st.grand_au_demarrage, "Ouvrir Vrac en plein écran manette").changed();
         }
 
+        title(ui, "Disposition");
+        *dirty |= self.choix_disposition(ui, accent);
+        ui.add_space(2.0);
+        ui.label(RichText::new(DISPOSITIONS[self.st.disposition].1).color(DOUX));
+
         title(ui, "Apparence");
         ui.horizontal(|ui| {
             ui.label("Couleur :");

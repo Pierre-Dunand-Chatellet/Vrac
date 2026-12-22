@@ -84,7 +84,7 @@ fn friends_from_api() {
 #[test]
 fn wide_cover_fills_bands() {
     let wide = image::DynamicImage::ImageRgba8(image::RgbaImage::from_pixel(460, 215, image::Rgba([200, 100, 0, 255])));
-    let c = fit(wide, false);
+    let c = fit(wide, false, 1);
     assert_eq!(c.dimensions(), (TEX_W, TEX_H));
     assert_eq!(c.get_pixel(TEX_W / 2, TEX_H / 2).0, [200, 100, 0, 255], "l'image entière au milieu");
     assert_eq!(c.get_pixel(5, 5).0, [90, 45, 0, 255], "la bande du haut : la même couleur, assombrie");
@@ -237,6 +237,43 @@ fn notification_des_amis() {
     assert_eq!(texte_notif(&j), Some(("2 amis jouent".into(), "Ami 1 : Doom\nAmi 4 : Doom".into())));
     assert_eq!(texte_notif(&j[..1]), Some(("Ami 1".into(), "Joue à Doom".into())));
     assert_eq!(texte_notif(&[]), None);
+}
+
+#[test]
+fn collage_sans_trou_ni_chevauchement() {
+    for colonnes in 1..9 {
+        let tailles: Vec<(usize, usize)> = (0..60).map(|k| if k == 0 { (3, 2) } else if k % 6 == 3 { (2, 1) } else { (1, 1) }).collect();
+        let cases = mosaique(&tailles, colonnes);
+        assert_eq!(cases.len(), tailles.len());
+        let mut pris = HashSet::new();
+        for [x, y, w, h] in cases {
+            assert!(x + w <= colonnes, "déborde");
+            for c in (x..x + w).flat_map(|x| (y..y + h).map(move |y| (x, y))) {
+                assert!(pris.insert(c), "deux images au même endroit");
+            }
+        }
+        let bas = pris.iter().map(|c| c.1).max().unwrap();
+        assert!((0..bas.saturating_sub(1)).all(|y| (0..colonnes).all(|x| pris.contains(&(x, y)))), "trou au milieu ({colonnes} colonnes)");
+    }
+}
+
+#[test]
+fn glisse_par_le_plus_court() {
+    let mut g = Glisse::default();
+    assert_eq!(g.avance(20, 1, true, false, 0.0), 1.0, "pas de mouvement à l'ouverture");
+    g.avance(20, 19, true, false, 10.0);
+    let milieu = g.avance(20, 19, true, false, 10.1);
+    assert!((-1.0..1.0).contains(&milieu), "du 2e au dernier : par la gauche, pas en traversant la liste");
+    assert_eq!(g.avance(20, 19, true, false, 11.0), -1.0);
+    assert_eq!(g.avance(20, 5, true, true, 12.0), 5.0, "direct au clavier");
+    assert_eq!(g.avance(3, 2, false, false, 13.0), 2.0, "autre liste : pas de glissement");
+}
+
+#[test]
+fn souris_dans_une_carte() {
+    let carre = [egui::pos2(0.0, 5.0), egui::pos2(5.0, 0.0), egui::pos2(10.0, 5.0), egui::pos2(5.0, 10.0)];
+    assert!(dedans(&carre, egui::pos2(5.0, 5.0)));
+    assert!(!dedans(&carre, egui::pos2(1.0, 1.0)), "le coin du cadre n'est pas dans la carte penchée");
 }
 
 #[test]

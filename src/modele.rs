@@ -73,6 +73,8 @@ pub(crate) enum Filter {
     Installed,
     Fav,
     Hidden,
+    /// À installer seulement.
+    Distant,
 }
 
 #[derive(Clone, Copy)]
@@ -182,6 +184,8 @@ pub(crate) struct State {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(crate) couleur: Option<[u8; 3]>,
     pub(crate) card_w: f32,
+    /// Classique, éventail, scène ou collage.
+    pub(crate) disposition: usize,
     pub(crate) page: usize,
     pub(crate) tab: usize,
     pub(crate) sort: usize,
@@ -229,7 +233,7 @@ pub(crate) struct State {
 }
 impl Default for State {
     fn default() -> Self {
-        State { favs: HashSet::new(), last: HashMap::new(), accent: 0, couleur: None, card_w: 170.0, page: 0, tab: 0, sort: 2, hidden: HashSet::new(), on_launch: 0, win: None, maximized: false, custom: vec![], api_key: String::new(), motion: Some(0), effects: true, transparence: 0.5, plateformes: ordre_plateformes(&[]), plateformes_cachees: HashSet::new(), melange: false, amis_epingles: HashSet::new(), amis_statut: true, amis_annonce: true, amis_windows: true, nouvelle_version: true, version_ignoree: String::new(), collections: vec![], compter: true, grand_au_demarrage: false, maj_annonce: true, version_vue: String::new(), versions: HashMap::new(), maj: HashMap::new(), maj_attente: HashSet::new() }
+        State { favs: HashSet::new(), last: HashMap::new(), accent: 0, couleur: None, card_w: 170.0, disposition: 0, page: 0, tab: 0, sort: 2, hidden: HashSet::new(), on_launch: 0, win: None, maximized: false, custom: vec![], api_key: String::new(), motion: Some(0), effects: true, transparence: 0.5, plateformes: ordre_plateformes(&[]), plateformes_cachees: HashSet::new(), melange: false, amis_epingles: HashSet::new(), amis_statut: true, amis_annonce: true, amis_windows: true, nouvelle_version: true, version_ignoree: String::new(), collections: vec![], compter: true, grand_au_demarrage: false, maj_annonce: true, version_vue: String::new(), versions: HashMap::new(), maj: HashMap::new(), maj_attente: HashSet::new() }
     }
 }
 pub(crate) fn state_path() -> PathBuf {

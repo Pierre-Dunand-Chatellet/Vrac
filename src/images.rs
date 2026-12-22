@@ -50,30 +50,35 @@ pub(crate) fn image_microsoft(v: &serde_json::Value, role: &str) -> Option<Strin
     uri.starts_with("//").then(|| format!("https:{uri}?w=1920"))
 }
 
-pub(crate) fn fit(img: image::DynamicImage, crop: bool) -> image::RgbaImage {
+pub(crate) fn fit(img: image::DynamicImage, crop: bool, k: u32) -> image::RgbaImage {
+    let (tw, th) = (TEX_W * k, TEX_H * k);
     let f = image::imageops::FilterType::Triangle;
     let r = img.width() as f32 / img.height().max(1) as f32;
     if crop || (0.55..=0.8).contains(&r) {
-        return img.resize_to_fill(TEX_W, TEX_H, f).to_rgba8();
+        return img.resize_to_fill(tw, th, f).to_rgba8();
     }
-    let h = img.resize(TEX_W, TEX_H, f).to_rgba8();
+    let h = img.resize(tw, th, f).to_rgba8();
     // image trop large ou trop haute : les bandes vides sont remplies par la même image, floutée et assombrie
     let fond = image::imageops::blur(&img.resize_to_fill(TEX_W / 8, TEX_H / 8, f).to_rgba8(), 1.5);
-    let mut c = image::imageops::resize(&fond, TEX_W, TEX_H, f);
+    let mut c = image::imageops::resize(&fond, tw, th, f);
     for p in c.pixels_mut() {
         for k in 0..3 {
             p[k] = (p[k] as u16 * 45 / 100) as u8;
         }
         p[3] = 255;
     }
-    image::imageops::overlay(&mut c, &h, ((TEX_W - h.width()) / 2) as i64, ((TEX_H - h.height()) / 2) as i64);
+    image::imageops::overlay(&mut c, &h, ((tw - h.width()) / 2) as i64, ((th - h.height()) / 2) as i64);
     c
 }
 
 #[derive(Clone, Copy, PartialEq)]
 pub(crate) enum Kind {
     Cover,
+    /// La pochette en 600 × 900, pour l'éventail et la scène.
+    Grande,
     Hero,
+    /// L'image large, réduite pour le collage.
+    Bande,
     Logo,
     Avatar,
 }
@@ -104,7 +109,9 @@ pub(crate) fn process(job: &Job, cache: &Path) -> Option<ColorImage> {
     if let Some((img, src)) = job.srcs.iter().find_map(|s| resolve(s, cache).map(|i| (i, s))) {
         let shrink = |img: image::DynamicImage, w: u32, h: u32| if img.width() > w || img.height() > h { img.resize(w, h, f) } else { img };
         return Some(match job.kind {
-            Kind::Cover => color_image(fit(img, is_hero(src))),
+            Kind::Cover => color_image(fit(img, is_hero(src), 1)),
+            Kind::Grande => color_image(fit(img, is_hero(src), 2)),
+            Kind::Bande => color_image(shrink(img, 900, 900).to_rgba8()),
             Kind::Hero => color_image(shrink(img, 1920, 1920).to_rgba8()),
             Kind::Logo => color_image(shrink(img, 960, 480).to_rgba8()),
             Kind::Avatar => color_image(img.resize_to_fill(64, 64, f).to_rgba8()),

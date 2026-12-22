@@ -77,6 +77,12 @@ pub(crate) struct App {
     pub(crate) collection: Option<String>,
     pub(crate) creation: Option<Creation>,
     pub(crate) journal: Option<Journal>,
+    pub(crate) glisse: Glisse,
+    pub(crate) molette: f32,
+    /// Décor d'avant, décor affiché, heure du changement.
+    pub(crate) decor: (String, String, f64),
+    /// Les tuiles du collage, dans l'ordre de la liste.
+    pub(crate) tuiles: Vec<egui::Rect>,
     /// Plein écran manette, et le jeu choisi : (rangée, place dans la rangée).
     pub(crate) grand: bool,
     pub(crate) grand_sel: (usize, usize),
@@ -140,6 +146,7 @@ impl App {
         if journal.is_none() {
             st.version_vue = env!("CARGO_PKG_VERSION").into();
         }
+        st.disposition = st.disposition.min(DISPOSITIONS.len() - 1);
         st.accent = st.accent.min(ACCENTS.len() - 1);
         st.card_w = if st.card_w.is_finite() { st.card_w.clamp(120.0, 260.0) } else { 170.0 };
         cc.egui_ctx.set_theme(egui::ThemePreference::Dark);
@@ -222,6 +229,10 @@ impl App {
             collection: None,
             creation: None,
             journal,
+            glisse: Glisse::default(),
+            molette: 0.0,
+            decor: (String::new(), String::new(), 0.0),
+            tuiles: vec![],
             grand: false,
             grand_sel: (0, 0),
             #[cfg(feature = "essais")]
@@ -347,6 +358,32 @@ impl App {
         self.vues.retain(|k, _| tex.contains_key(k));
     }
 
+    /// Bibliothèque Steam illisible, ou nouvelle version de Vrac. Vrai s'il faut enregistrer.
+    fn avis(&mut self, ui: &mut egui::Ui, accent: Color32) -> bool {
+        let mut dirty = false;
+        if LIBRARY_UNREADABLE.load(Relaxed) && self.games.iter().any(|g| g.store == Store::Steam) {
+            egui::Frame::new().fill(SURFACE).stroke(egui::Stroke::new(1.0, accent)).corner_radius(10.0).inner_margin(12.0).show(ui, |ui| {
+                ui.label(RichText::new("La bibliothèque complète de Steam n'a pas pu être lue : seuls les jeux installés sont affichés. Lance Steam, attends qu'il soit prêt, puis appuie sur F5.\nSi ça continue, Steam a changé le format de ses fichiers : il faut une nouvelle version de Vrac.").color(Color32::WHITE));
+            });
+        }
+        if let Some(v) = self.version.clone() {
+            egui::Frame::new().fill(SURFACE).corner_radius(10.0).inner_margin(12.0).show(ui, |ui| {
+                ui.horizontal(|ui| {
+                    ui.label(RichText::new(format!("Vrac {v} est disponible (tu as la {}).", env!("CARGO_PKG_VERSION"))).color(Color32::WHITE));
+                    if ui.button("Télécharger").clicked() {
+                        open_url(DERNIERE);
+                    }
+                    if ui.button("Plus tard").clicked() {
+                        self.st.version_ignoree = v;
+                        self.version = None;
+                        dirty = true;
+                    }
+                });
+            });
+        }
+        dirty
+    }
+
     /// Le jeu de la bibliothèque auquel joue cet ami.
     pub(crate) fn jeu_de(&self, f: &Friend) -> Option<usize> {
         if f.game.is_empty() {
@@ -379,6 +416,9 @@ impl App {
         z = (z ^ (z >> 27)).wrapping_mul(0x94d0_49bb_1331_11eb);
         self.hasard = Some(choix[((z ^ (z >> 31)) % choix.len() as u64) as usize].clone());
         self.hero_t0 = ctx.input(|i| i.time);
+        if self.en_vitrine() {
+            self.sel = None;
+        }
     }
 
     pub(crate) fn cover_srcs(g: &Game) -> Vec<Src> {
@@ -723,6 +763,8 @@ impl eframe::App for App {
             return;
         }
 
+        let dispo = self.st.disposition;
+        if dispo == CLASSIQUE {
         egui::Panel::left("nav")
             .exact_size(64.0)
             .resizable(false)
@@ -787,6 +829,7 @@ impl eframe::App for App {
                     }
                 }
             });
+        }
 
         let typed: String = ctx.input(|i| i.events.iter().filter_map(|e| if let egui::Event::Text(t) = e { Some(t.as_str()) } else { None }).collect());
         let escape = ctx.input(|i| i.key_pressed(egui::Key::Escape));
@@ -866,10 +909,15 @@ impl eframe::App for App {
                     && match self.filter {
                         Filter::All | Filter::Hidden => true,
                         Filter::Installed => g.installed,
+                        Filter::Distant => !g.installed,
                         Filter::Fav => self.st.favs.contains(&g.id),
                     }
             })
             .collect();
+        // L'éventail et la scène montrent un jeu à la fois : ceux à installer ont leur propre filtre.
+        if self.en_vitrine() && q.is_empty() && rangement.is_none() && self.filter == Filter::All && idx.iter().any(|&i| self.games[i].installed) {
+            idx.retain(|&i| self.games[i].installed);
+        }
         idx.sort_by_key(|&i| {
             let g = &self.games[i];
             let first = match self.st.sort {
@@ -892,12 +940,12 @@ impl eframe::App for App {
                 blocks.push((c.nom.clone(), idx.clone()));
             }
         } else {
-            let en_tete = matches!(self.filter, Filter::All | Filter::Installed);
+            let en_tete = dispo == CLASSIQUE && matches!(self.filter, Filter::All | Filter::Installed);
             let (favs, reste): (Vec<usize>, Vec<usize>) = idx.iter().copied().partition(|&i| en_tete && self.st.favs.contains(&self.games[i].id));
             if !favs.is_empty() {
                 blocks.push(("Favoris".into(), favs));
             }
-            let par_plateforme = tab == TOUT && !self.st.melange;
+            let par_plateforme = dispo == CLASSIQUE && tab == TOUT && !self.st.melange;
             let groupes: Vec<Option<usize>> = if par_plateforme { self.st.plateformes.iter().map(|&n| Some(n)).collect() } else { vec![None] };
             for grp in groupes {
                 for (inst, what) in [(true, "Installés"), (false, "À installer")] {
@@ -908,9 +956,6 @@ impl eframe::App for App {
                 }
             }
         }
-        let order: Vec<usize> = blocks.iter().flat_map(|b| b.1.iter().copied()).collect();
-        let n = order.len();
-        self.sel = self.sel.filter(|&s| s < n);
         let tirage = self.hasard.as_ref().filter(|_| page == PAGE_JEUX && q.is_empty()).and_then(|id| self.games.iter().position(|g| g.id == *id));
         let vedette = if tirage.is_some() {
             tirage
@@ -919,6 +964,15 @@ impl eframe::App for App {
         } else {
             None
         };
+        // Le collage met ce jeu en très grand, en tête.
+        if let (COLLAGE, Some(v), false) = (dispo, vedette, blocks.is_empty()) {
+            blocks.iter_mut().for_each(|b| b.1.retain(|&i| i != v));
+            blocks[0].1.insert(0, v);
+            blocks.retain(|b| !b.1.is_empty());
+        }
+        let order: Vec<usize> = blocks.iter().flat_map(|b| b.1.iter().copied()).collect();
+        let n = order.len();
+        self.sel = self.sel.filter(|&s| s < n);
         let hero_id = vedette.map(|i| self.games[i].id.clone());
         if hero_id != self.hero_id {
             if hero_id.is_some() && !CLAVIER.load(Relaxed) {
@@ -940,11 +994,37 @@ impl eframe::App for App {
             if to_top || std::mem::take(&mut self.remonte) {
                 area = area.vertical_scroll_offset(0.0);
             }
-            let scroll = area.show(ui, |ui| {
+            let vitrine = self.en_vitrine() && page == PAGE_JEUX && n > 0;
+            if vitrine {
+                let depart = vedette.and_then(|v| order.iter().position(|&i| i == v));
+                let clavier = !popup && !search_focused && ctx.memory(|m| m.focused().is_none());
+                act = self.vitrine(ui, full, &order, depart, clavier, popup, accent, time, &mut dirty, &mut rescan);
+                if search_focused && !popup {
+                    if ctx.input(|i| i.key_pressed(egui::Key::Enter)) && !q.is_empty() {
+                        launch = Some(order[self.sel.unwrap_or(0).min(n - 1)]);
+                    } else if ctx.input(|i| i.key_pressed(egui::Key::ArrowDown)) {
+                        ctx.memory_mut(|m| m.focused().map(|id| m.surrender_focus(id)));
+                        self.sel = Some(0);
+                    }
+                }
+                if pad_fav {
+                    act = Some((order[self.sel.or(depart).unwrap_or(0).min(n - 1)], Act::Fav));
+                }
+                let w = (full.width() - 2.0 * MARGE).min(640.0);
+                let r = egui::Rect::from_center_size(egui::pos2(full.center().x, full.min.y + BARRE_H + 40.0), Vec2::new(w, 80.0));
+                let mut u = ui.new_child(egui::UiBuilder::new().max_rect(r));
+                dirty |= self.avis(&mut u, accent);
+            } else if dispo == COLLAGE && page == PAGE_JEUX {
+                if let Some(i) = vedette {
+                    self.fond_collage(ui, full, i, time);
+                }
+            }
+            let tuiles = std::mem::take(&mut self.tuiles);
+            let scroll = (!vitrine).then(|| area.show(ui, |ui| {
                 ui.spacing_mut().item_spacing = Vec2::new(14.0, 14.0);
                 let min_h = BARRE_H + 4.0;
                 let bid = egui::Id::unique("bandeau");
-                if page == PAGE_JEUX {
+                if page == PAGE_JEUX && dispo == CLASSIQUE {
                     let target = if vedette.is_some() { hero_h } else { min_h };
                     let h = tween(ctx, bid, vedette.is_some() as usize, target, 0.26, true);
                     if let Some(i) = vedette {
@@ -1008,26 +1088,7 @@ impl eframe::App for App {
                         });
                         return;
                     }
-                    if LIBRARY_UNREADABLE.load(Relaxed) && self.games.iter().any(|g| g.store == Store::Steam) {
-                        egui::Frame::new().fill(SURFACE).stroke(egui::Stroke::new(1.0, accent)).corner_radius(10.0).inner_margin(12.0).show(ui, |ui| {
-                            ui.label(RichText::new("La bibliothèque complète de Steam n'a pas pu être lue : seuls les jeux installés sont affichés. Lance Steam, attends qu'il soit prêt, puis appuie sur F5.\nSi ça continue, Steam a changé le format de ses fichiers : il faut une nouvelle version de Vrac.").color(Color32::WHITE));
-                        });
-                    }
-                    if let Some(v) = self.version.clone() {
-                        egui::Frame::new().fill(SURFACE).corner_radius(10.0).inner_margin(12.0).show(ui, |ui| {
-                            ui.horizontal(|ui| {
-                                ui.label(RichText::new(format!("Vrac {v} est disponible (tu as la {}).", env!("CARGO_PKG_VERSION"))).color(Color32::WHITE));
-                                if ui.button("Télécharger").clicked() {
-                                    open_url(DERNIERE);
-                                }
-                                if ui.button("Plus tard").clicked() {
-                                    self.st.version_ignoree = v;
-                                    self.version = None;
-                                    dirty = true;
-                                }
-                            });
-                        });
-                    }
+                    dirty |= self.avis(ui, accent);
                     let gap = 16.0;
                     let cols = ((ui.available_width() + gap) / (self.st.card_w + gap)).floor().max(1.0);
                     let w = ((ui.available_width() - (cols - 1.0) * gap) / cols).floor();
@@ -1053,9 +1114,9 @@ impl eframe::App for App {
                             } else if key(egui::Key::ArrowLeft) {
                                 Some(s.map_or(0, |s| s.saturating_sub(1)))
                             } else if key(egui::Key::ArrowDown) {
-                                Some(s.map_or(0, |s| (s + c).min(n - 1)))
+                                Some(s.map_or(0, |s| if dispo == COLLAGE { voisine(&tuiles, s, true) } else { (s + c).min(n - 1) }))
                             } else if key(egui::Key::ArrowUp) {
-                                Some(s.map_or(0, |s| s.saturating_sub(c)))
+                                Some(s.map_or(0, |s| if dispo == COLLAGE { voisine(&tuiles, s, false) } else { s.saturating_sub(c) }))
                             } else {
                                 None
                             };
@@ -1103,7 +1164,7 @@ impl eframe::App for App {
                                     self.filter = filters[k].1;
                                     self.sel = None;
                                 }
-                                if tab == TOUT && q.is_empty() && self.collection.is_none() && onglets.len() > 2 {
+                                if dispo == CLASSIQUE && tab == TOUT && q.is_empty() && self.collection.is_none() && onglets.len() > 2 {
                                     let (d, _) = ui.allocate_exact_size(Vec2::new(18.0, 34.0), Sense::hover());
                                     ui.painter().vline(d.center().x, d.center().y - 10.0..=d.center().y + 10.0, egui::Stroke::new(1.0, Color32::from_white_alpha(40)));
                                     if let Some(k) = pill_row(ui, egui::Id::unique("groupes"), &[("Par plateforme", None), ("Mélangés", None)], Some(self.st.melange as usize), Color32::TRANSPARENT, egui::Role::RadioButton) {
@@ -1134,6 +1195,13 @@ impl eframe::App for App {
                                 section_title(ui, title, Some(list.len()));
                             });
                         }
+                        if dispo == COLLAGE {
+                            if let Some(a) = self.collage(ui, list, k, bi == 0 && vedette.is_some(), tirage.is_some(), c, w, full.height(), accent, time) {
+                                act = Some(a);
+                            }
+                            k += list.len();
+                            continue;
+                        }
                         for row in list.chunks(c) {
                             ui.horizontal(|ui| {
                                 ui.multiply_opacity((content_a / head_a.max(0.01)).min(1.0));
@@ -1149,11 +1217,11 @@ impl eframe::App for App {
                         }
                     }
                 });
-            });
+            }));
 
-            let off = scroll.state.clamped_offset().y;
+            let off = scroll.map_or(0.0, |s| s.state.clamped_offset().y);
             let bar = egui::Rect::from_min_size(full.min, Vec2::new(full.width(), BARRE_H));
-            let voile = if vedette.is_some() { (off / 120.0).clamp(0.0, 1.0) } else { 1.0 };
+            let voile = if vedette.is_some() || vitrine { (off / 120.0).clamp(0.0, 1.0) } else { 1.0 };
             ui.painter().rect_filled(bar, 0.0, fond().gamma_multiply(voile));
             let barre = ui.interact(bar, egui::Id::unique("barre"), Sense::click_and_drag());
             if cfg!(windows) {
@@ -1168,13 +1236,17 @@ impl eframe::App for App {
             let mut bar_ui = ui.new_child(egui::UiBuilder::new().max_rect(inner).layout(Layout::left_to_right(Align::Center)));
             bar_ui.spacing_mut().item_spacing = Vec2::new(10.0, 0.0);
             let dark = SURFACE.gamma_multiply(0.92);
+            if dispo != CLASSIQUE {
+                dirty |= self.navigation_haut(&mut bar_ui, ctx);
+                bar_ui.spacing_mut().item_spacing.x = 10.0;
+            }
             if page == PAGE_JEUX {
                 let tabs: Vec<(usize, &str)> = onglets.iter().map(|&n| (n, nom_plateforme(n))).collect();
                 let start = bar_ui.cursor().min;
                 let shape = bar_ui.painter().add(egui::Shape::Noop);
                 bar_ui.add_space(4.0);
                 bar_ui.spacing_mut().item_spacing.x = 2.0;
-                let items: Vec<(&str, Option<usize>)> = tabs.iter().map(|t| (t.1, (tabs.len() < 5 || inner.width() > 1200.0).then_some(counts[t.0]))).collect();
+                let items: Vec<(&str, Option<usize>)> = tabs.iter().map(|t| (t.1, (tabs.len() < 5 && dispo == CLASSIQUE || inner.width() > 1200.0).then_some(counts[t.0]))).collect();
                 let on = tabs.iter().position(|t| t.0 == tab);
                 if let Some(k) = pill_row(&mut bar_ui, egui::Id::unique("onglets"), &items, on, Color32::TRANSPARENT, egui::Role::Tab) {
                     self.st.tab = tabs[k].0;

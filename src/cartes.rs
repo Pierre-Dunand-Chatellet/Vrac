@@ -129,15 +129,8 @@ impl App {
         let (rect, resp) = ui.allocate_exact_size(Vec2::new(ui.available_width(), h), Sense::click());
         let g = self.games[i].clone();
         let hero = self.image(now_t, format!("hero:{}", g.id), Kind::Hero, || (g.hero.clone(), Self::cover_srcs(&g)));
-        let logo = self.image(now_t, format!("logo:{}", g.id), Kind::Logo, || (g.logo.clone(), vec![]));
-        let logo_key = format!("logo:{}", g.id);
-        let logo_wait = !self.tried.contains(&logo_key) && self.requested.get(&logo_key).is_some_and(|t| now_t - t < 1.5) && !self.missing.contains(&logo_key);
-        if logo.is_none() && logo_wait {
-            ui.ctx().request_repaint_after(std::time::Duration::from_millis(1600));
-        }
         let ctx = ui.ctx().clone();
         let hero_a = self.alpha(&ctx, &format!("hero:{}", g.id));
-        let logo_a = self.alpha(&ctx, &logo_key);
         let p = ui.painter_at(rect);
         // Fond transparent : le bas du bandeau s'efface pour laisser voir derrière la fenêtre.
         let cut = transparent().then_some(rect.max.y - h * 0.55);
@@ -162,9 +155,7 @@ impl App {
         }
 
         let x0 = rect.min.x + MARGE;
-        let small = h < 400.0;
-        let btn_h = 46.0;
-        let btn_y = rect.max.y - (if small { 30.0 } else { 44.0 }) - btn_h;
+        let btn_y = rect.max.y - (if h < 400.0 { 30.0 } else { 44.0 }) - 46.0;
         let last = self.last(&g);
         let mut info: Vec<String> = vec![];
         if g.playtime > 0 {
@@ -176,10 +167,30 @@ impl App {
         if g.size > 0 {
             info.push(fmt_go(g.size));
         }
-        let info_g = one_line(&p, &info.join("  ·  "), FontId::proportional(16.0), DOUX, text_w);
+        let label = if tirage {
+            "Au hasard"
+        } else if last > 0 { "Dernier lancé" } else { "Le plus joué" };
+        let menu = self.game_menu(&resp, i);
+        self.fiche(ui, &p, i, egui::pos2(x0, btn_y), Vec2::new(text_w, (h * 0.3).clamp(80.0, 150.0)), Some(label), info.join("  ·  "), tirage, accent, now_t).or(menu)
+    }
+
+    /// Le logo du jeu (ou son nom), ses chiffres et ses boutons. `pos` : le coin des boutons ; `place` : largeur du texte, hauteur du logo.
+    #[allow(clippy::too_many_arguments)]
+    pub(crate) fn fiche(&mut self, ui: &mut egui::Ui, p: &egui::Painter, i: usize, pos: egui::Pos2, place: Vec2, label: Option<&str>, info: String, tirage: bool, accent: Color32, now_t: f64) -> Option<Act> {
+        let ctx = ui.ctx().clone();
+        let g = self.games[i].clone();
+        let logo_key = format!("logo:{}", g.id);
+        let logo = self.image(now_t, logo_key.clone(), Kind::Logo, || (g.logo.clone(), vec![]));
+        let logo_wait = !self.tried.contains(&logo_key) && self.requested.get(&logo_key).is_some_and(|t| now_t - t < 1.5) && !self.missing.contains(&logo_key);
+        if logo.is_none() && logo_wait {
+            ctx.request_repaint_after(std::time::Duration::from_millis(1600));
+        }
+        let logo_a = self.alpha(&ctx, &logo_key);
+        let (x0, btn_y, text_w) = (pos.x, pos.y, place.x);
+        let info_g = one_line(p, &info, FontId::proportional(16.0), DOUX, text_w);
         let info_y = btn_y - 20.0 - info_g.size().y;
         let title_bottom = info_y - 12.0;
-        let max_logo = Vec2::new(text_w.min(440.0), (h * 0.3).clamp(80.0, 150.0));
+        let max_logo = Vec2::new(text_w.min(440.0), place.y);
         let title_top = match (&logo, logo_wait) {
             (Some(t), _) => {
                 let s = t.resolution_vec2();
@@ -190,7 +201,7 @@ impl App {
             }
             (None, true) => title_bottom - max_logo.y,
             (None, false) => {
-                let mut job = egui::text::LayoutJob::simple(g.name.clone(), FontId::new(if small { 40.0 } else { 52.0 }, titre()), Color32::WHITE, text_w);
+                let mut job = egui::text::LayoutJob::simple(g.name.clone(), FontId::new(if place.y < 120.0 { 40.0 } else { 52.0 }, titre()), Color32::WHITE, text_w);
                 job.wrap.max_rows = 2;
                 let galley = p.layout_job(job);
                 let top = title_bottom - galley.size().y;
@@ -198,13 +209,19 @@ impl App {
                 top
             }
         };
-        let label = if tirage {
-            "Au hasard"
-        } else if last > 0 { "Dernier lancé" } else { "Le plus joué" };
-        p.text(egui::pos2(x0, title_top - 12.0), egui::Align2::LEFT_BOTTOM, label, FontId::new(15.0, gras()), Color32::WHITE);
+        if let Some(label) = label {
+            p.text(egui::pos2(x0, title_top - 12.0), egui::Align2::LEFT_BOTTOM, label, FontId::new(15.0, gras()), Color32::WHITE);
+        }
         p.galley(egui::pos2(x0, info_y), info_g, DOUX);
 
-        let mut act = self.game_menu(&resp, i);
+        self.boutons_jeu(ui, p, &g, pos, tirage, accent)
+    }
+
+    /// « Jouer », « Favori », et « Un autre » après un tirage au sort.
+    pub(crate) fn boutons_jeu(&mut self, ui: &mut egui::Ui, p: &egui::Painter, g: &Game, pos: egui::Pos2, tirage: bool, accent: Color32) -> Option<Act> {
+        let ctx = ui.ctx().clone();
+        let (x0, btn_y, btn_h) = (pos.x, pos.y, 46.0);
+        let mut act = None;
         let jouer_r = egui::Rect::from_min_size(egui::pos2(x0, btn_y), Vec2::new(150.0, btn_h));
         let jouer = ui.interact(jouer_r, egui::Id::unique("hero-jouer"), Sense::click());
         let verbe = if g.installed { "Jouer" } else { "Installer" };
@@ -214,7 +231,7 @@ impl App {
         p.rect_filled(jouer_r, jouer_r.height() / 2.0, mix(Color32::WHITE, Color32::from_gray(225), jh));
         let tg = p.layout_no_wrap(verbe.into(), FontId::new(17.0 * jp, gras()), FOND);
         let tx = jouer_r.center().x - (tg.size().x + 20.0) / 2.0;
-        draw_play(&p, egui::pos2(tx + 6.0, jouer_r.center().y), FOND);
+        draw_play(p, egui::pos2(tx + 6.0, jouer_r.center().y), FOND);
         p.galley(egui::pos2(tx + 20.0, jouer_r.center().y - tg.size().y / 2.0), tg, FOND);
 
         let fav = self.st.favs.contains(&g.id);
@@ -227,7 +244,7 @@ impl App {
         p.rect_stroke(fav_r, fav_r.height() / 2.0, egui::Stroke::new(1.0, Color32::from_white_alpha(40)), egui::StrokeKind::Inside);
         let fg = p.layout_no_wrap("Favori".into(), FontId::new(16.0 * fp, gras()), Color32::WHITE);
         let fx = fav_r.center().x - (fg.size().x + 24.0) / 2.0;
-        draw_star(&p, egui::pos2(fx + 8.0, fav_r.center().y), 8.0, fav, if fav { accent } else { Color32::WHITE });
+        draw_star(p, egui::pos2(fx + 8.0, fav_r.center().y), 8.0, fav, if fav { accent } else { Color32::WHITE });
         p.galley(egui::pos2(fx + 24.0, fav_r.center().y - fg.size().y / 2.0), fg, Color32::WHITE);
         let favb = favb.on_hover_text(if fav { "Retirer des favoris" } else { "Ajouter aux favoris" });
         let mut autre = false;
@@ -241,7 +258,7 @@ impl App {
             p.rect_stroke(r, r.height() / 2.0, egui::Stroke::new(1.0, Color32::from_white_alpha(40)), egui::StrokeKind::Inside);
             let g = p.layout_no_wrap("Un autre".into(), FontId::new(16.0 * a, gras()), Color32::WHITE);
             let x = r.center().x - (g.size().x + 24.0) / 2.0;
-            draw_dice(&p, egui::pos2(x + 8.0, r.center().y), Color32::WHITE);
+            draw_dice(p, egui::pos2(x + 8.0, r.center().y), Color32::WHITE);
             p.galley(egui::pos2(x + 24.0, r.center().y - g.size().y / 2.0), g, Color32::WHITE);
             autre = b.clicked();
         }
