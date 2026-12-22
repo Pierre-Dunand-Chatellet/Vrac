@@ -15,8 +15,8 @@ pub(crate) struct Etape {
 /// De la plus récente à la plus ancienne. À compléter à chaque version : un test vérifie que la première est la bonne.
 pub(crate) const HISTORIQUE: &[Etape] = &[
     Etape {
-        version: "0.13.0",
-        nom: Some("0.6"),
+        version: "2.0.0",
+        nom: None,
         date: "décembre 2026",
         blocs: &[
             ("Nouvelle apparence", &[
