@@ -10,7 +10,7 @@ pub(crate) const COLLAGE: usize = 3;
 pub(crate) const BIBLIOTHEQUE: usize = 4;
 /// Numéros gardés dans state.json : ne jamais les changer.
 pub(crate) const DISPOSITIONS: [(&str, &str); 5] = [
-    ("Classique", "Le dernier jeu en grand, puis toutes les pochettes en grille."),
+    ("Classique", "Le dernier jeu en plein écran, puis toutes les pochettes en descendant."),
     ("Éventail", "Tes jeux en main, comme des cartes. Molette ou flèches pour choisir."),
     ("Scène", "Des boîtiers en relief et leur reflet. Molette ou flèches pour choisir."),
     ("Collage", "Un mur d'images de tailles différentes, pour tout voir d'un coup."),
@@ -578,6 +578,42 @@ impl App {
         }
     }
 
+    /// Disposition Classique : l'image du jeu remplit la fenêtre. `a` : 1 en haut de la page, 0 une fois sur les jeux. `bas` : le bas du texte.
+    pub(crate) fn affiche(&mut self, ui: &mut egui::Ui, full: egui::Rect, i: usize, bas: f32, a: f32, time: f64) {
+        if a <= 0.0 {
+            return;
+        }
+        let g = self.games[i].clone();
+        let (cle, fine) = (format!("hero:{}", g.id), format!("affiche:{}", g.id));
+        let hero = self.image(time, cle.clone(), Kind::Hero, || (g.hero.clone(), Self::cover_srcs(&g)));
+        let grande = self.image(time, fine.clone(), Kind::Affiche, || (g.affiche.clone(), vec![]));
+        let (ah, ag) = (self.alpha(ui.ctx(), &cle), self.alpha(ui.ctx(), &fine));
+        let p = ui.painter();
+        if hero.is_none() || ah < 1.0 {
+            let pl = placeholder(&g.name);
+            quad(p, full, [SURFACE, pl, pl, SURFACE].map(|c| c.gamma_multiply(a)), None, None);
+        }
+        // La version fine arrive par-dessus l'autre, dès qu'elle est téléchargée.
+        for (t, alpha) in [(hero, ah), (grande, ag)] {
+            if let Some(t) = t {
+                quad(p, full, [Color32::WHITE.gamma_multiply(alpha * a); 4], Some((t.id(), cover_uv(t.resolution_vec2(), full))), None);
+            }
+        }
+        let (rien, ombre) = (Color32::TRANSPARENT, |k: f32| FOND.gamma_multiply(k * a));
+        let l = full.width();
+        gradient(p, full.with_max_y(full.min.y + 130.0), ombre(0.75), rien, false);
+        // L'ombre suit le texte quand la page monte ; le reste de l'image garde ses couleurs.
+        let p = p.with_clip_rect(full);
+        let droite = full.min.x + (l * 0.6).max(620.0);
+        let coin = |y0: f32, y1: f32| egui::Rect::from_min_max(egui::pos2(full.min.x, y0), egui::pos2(droite, y1));
+        let texte = bas - 210.0;
+        quad(&p, coin(texte - full.height() * 0.35, texte), [rien, rien, rien, ombre(0.74)], None, None);
+        quad(&p, coin(texte, full.max.y), [ombre(0.74), rien, rien, ombre(0.74)], None, None);
+        let fondu = full.height() * 0.4;
+        gradient(&p, egui::Rect::from_min_max(egui::pos2(full.min.x, bas - fondu), egui::pos2(full.max.x, bas)), rien, ombre(0.72), false);
+        gradient(&p, egui::Rect::from_min_max(egui::pos2(full.min.x, bas), full.max), ombre(0.72), ombre(0.92), false);
+    }
+
     /// Un bloc du collage. `k0` : place du premier jeu dans la liste ; `vedette` : le premier jeu est montré en très grand.
     #[allow(clippy::too_many_arguments)]
     pub(crate) fn collage(&mut self, ui: &mut egui::Ui, liste: &[usize], k0: usize, vedette: bool, tirage: bool, colonnes: usize, w: f32, haut_fenetre: f32, accent: Color32, time: f64) -> Option<(usize, Act)> {
@@ -770,9 +806,11 @@ fn miniature(p: &egui::Painter, e: egui::Rect, n: usize, gris: Color32, accent: 
     let boite = |x: f32, y: f32, w: f32, h: f32, c: Color32| { p.rect_filled(egui::Rect::from_min_size(e.min + Vec2::new(x, y), Vec2::new(w, h)), 3.0, c); };
     match n {
         CLASSIQUE => {
-            boite(8.0, 8.0, 134.0, 40.0, accent);
+            boite(0.0, 0.0, 150.0, 92.0, accent);
+            boite(8.0, 50.0, 46.0, 6.0, Color32::WHITE);
+            boite(8.0, 61.0, 26.0, 9.0, Color32::WHITE);
             for k in 0..5 {
-                boite(8.0 + k as f32 * 27.5, 54.0, 24.0, 34.0, gris);
+                boite(8.0 + k as f32 * 27.5, 78.0, 24.0, 34.0, gris);
             }
         }
         EVENTAIL | SCENE => {

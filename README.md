@@ -26,9 +26,9 @@ Les LISEZMOI du zip et de l'archive expliquent le reste. Page de présentation :
 
 ## Ce qu'il fait
 
-- Le dernier jeu lancé occupe le haut de la fenêtre : sa grande image et son logo Steam, son temps de jeu, sa taille, un bouton Jouer et un bouton Favori.
+- Le dernier jeu lancé remplit la fenêtre à l'ouverture, et le haut des pochettes dépasse en bas : sa grande image (3840 × 1240 quand Steam la fournit) et son logo Steam, son temps de jeu, sa taille, un bouton Jouer et un bouton Favori.
 - En haut à gauche : Jeux, Profil, Réglages, Plein écran. Le tri, « Au hasard » et Rescanner sont au-dessus des jeux.
-- Cinq dispositions au choix (Réglages > Apparence) : Classique (le dernier jeu en grand, puis la grille), Éventail (des cartes en main), Scène (des boîtiers en relief), Collage (un mur d'images) et Bibliothèque (tous les jeux dans une liste à gauche, en sections par plateforme qui se replient, et la page du jeu à droite ; un clic choisit, un double-clic lance).
+- Cinq dispositions au choix (Réglages > Apparence) : Classique (le dernier jeu en plein écran, puis la grille en descendant), Éventail (des cartes en main), Scène (des boîtiers en relief), Collage (un mur d'images) et Bibliothèque (tous les jeux dans une liste à gauche, en sections par plateforme qui se replient, et la page du jeu à droite ; un clic choisit, un double-clic lance).
 - Onglets par plateforme, en pilules : Steam, Epic, GOG, EA, Ubisoft, Battle.net, Xbox, Amazon, Autres, Tout. Seules celles qui ont des jeux s'affichent. Réglages > Jeux : changer leur ordre ou en cacher. Dans « Tout » : jeux rangés par plateforme ou mélangés.
 - Jeux installés et à installer dans deux blocs ; un clic sur un jeu non installé lance son installation.
 - Temps de jeu et dernier lancement lus dans les données de Steam ; tri par temps de jeu, par récents, par taille ou de A à Z ; favoris en tête, et toujours dans leur plateforme ; filtres Tous, Installés, Favoris, Masqués. « Au hasard » propose un jeu installé.

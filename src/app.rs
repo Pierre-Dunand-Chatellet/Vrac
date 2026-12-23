@@ -76,6 +76,10 @@ pub(crate) struct App {
     pub(crate) maj: Option<Maj>,
     pub(crate) hasard: Option<String>,
     pub(crate) remonte: bool,
+    /// Classique : hauteur de grande image encore visible au-dessus des jeux, à l'image d'avant.
+    pub(crate) ecart: f32,
+    /// Classique : la page monte vers les jeux. (hauteur au départ, début)
+    pub(crate) montee: Option<(f32, f64)>,
     /// Jeux installés affichés en ce moment : le tirage au sort se fait parmi eux.
     pub(crate) candidats: Vec<String>,
     /// Amis en train de jouer à un jeu de la bibliothèque : identifiant du jeu -> amis.
@@ -241,6 +245,8 @@ impl App {
             maj: None,
             hasard: None,
             remonte: false,
+            ecart: f32::INFINITY,
+            montee: None,
             candidats: vec![],
             joueurs: HashMap::new(),
             ami_cherche: String::new(),
@@ -807,6 +813,7 @@ impl eframe::App for App {
         }
         let view = (self.st.page, self.st.tab, self.query.clone(), self.filter as u8, self.st.sort, self.collection.clone());
         let to_top = self.view.as_ref().is_some_and(|v| *v != view);
+        let meme_page = self.view.as_ref().is_some_and(|v| v.0 == view.0);
         if let Some(v) = self.view.as_ref().filter(|v| **v != view && v.2 == view.2 && !CLAVIER.load(Relaxed)) {
             self.fade_t0 = time;
             self.fade_all = v.0 != view.0;
@@ -919,14 +926,40 @@ impl eframe::App for App {
 
         egui::CentralPanel::default().frame(egui::Frame::new().fill(fond())).show(root, |ui| {
             let full = ui.max_rect();
-            let hero_h = (full.height() * 0.65).clamp(320.0, 470.0);
+            let min_h = BARRE_H + 4.0;
+            // Sous la grande image : les filtres, et le haut des premières pochettes.
+            let dessous = 80.0 + 84.0 + if self.st.collections.is_empty() { 0.0 } else { 48.0 };
+            let hero_h = (full.height() - dessous).max(320.0);
+            let course = hero_h - min_h;
             let search_focused = ctx.memory(|m| m.focused() == Some(egui::Id::unique("recherche")));
             let mut launch = None;
             let mut act: Option<(usize, Act)> = None;
             let mut area = egui::ScrollArea::vertical().id_salt(("defile", page)).auto_shrink([false, false]);
-            if to_top || std::mem::take(&mut self.remonte) {
-                area = area.vertical_scroll_offset(0.0);
+            let classique = page == PAGE_JEUX && dispo == CLASSIQUE;
+            let remonte = std::mem::take(&mut self.remonte);
+            if remonte || to_top && !meme_page {
+                (self.montee, self.ecart) = (None, f32::INFINITY);
+            } else if to_top && classique {
+                // Un onglet ou un filtre mène droit aux jeux, sans repasser par la grande image.
+                self.montee = Some((self.ecart.clamp(0.0, course), time));
             }
+            let mut montee = None;
+            if let Some((de, t0)) = self.montee.filter(|_| classique) {
+                let e = if moves() && !CLAVIER.load(Relaxed) { de * (1.0 - since(ctx, t0, 0.26)) } else { 0.0 };
+                montee = Some(e);
+                if e <= 0.0 {
+                    self.montee = None;
+                }
+            }
+            match montee {
+                Some(e) if vedette.is_some() => area = area.vertical_scroll_offset(course - e),
+                _ if to_top || remonte => area = area.vertical_scroll_offset(0.0),
+                _ => {}
+            }
+            if let (true, Some(i)) = (classique, vedette) {
+                self.bandeau = Some(self.games[i].id.clone());
+            }
+            let image = ((self.ecart / course - 0.3) / 0.7).clamp(0.0, 1.0);
             let vitrine = self.en_vitrine() && page == PAGE_JEUX && n > 0;
             let biblio = dispo == BIBLIOTHEQUE && page == PAGE_JEUX && !self.games.is_empty();
             let mut a_la_main = false;
@@ -960,41 +993,30 @@ impl eframe::App for App {
                 let mut u = ui.new_child(egui::UiBuilder::new().max_rect(egui::Rect::from_min_max(egui::pos2(full.min.x + 360.0, full.min.y + BARRE_H), full.max - Vec2::splat(MARGE))));
                 self.avis(&mut u, accent);
             } else if page == PAGE_JEUX {
-                if let Some(i) = vedette {
+                let garde = self.bandeau.as_ref().filter(|_| classique).and_then(|id| self.games.iter().position(|g| g.id == *id));
+                if let Some(i) = vedette.or(garde) {
                     self.fond_jeu(ui, full, i, time);
+                    if classique {
+                        let bas = full.min.y + min_h + self.ecart.min(course);
+                        self.affiche(ui, full, i, bas, image * if vedette.is_some() { hero_a } else { 1.0 }, time);
+                    }
                 }
             }
             let tuiles = std::mem::take(&mut self.tuiles);
             let scroll = (!vitrine && !biblio).then(|| area.show(ui, |ui| {
                 ui.spacing_mut().item_spacing = Vec2::new(14.0, 14.0);
-                let min_h = BARRE_H + 4.0;
-                let bid = egui::Id::unique("bandeau");
-                if page == PAGE_JEUX && dispo == CLASSIQUE {
-                    let target = if vedette.is_some() { hero_h } else { min_h };
-                    let h = tween(ctx, bid, vedette.is_some() as usize, target, 0.26, true);
-                    if let Some(i) = vedette {
-                        self.bandeau = Some(self.games[i].id.clone());
-                    }
-                    let shown = vedette.or_else(|| self.bandeau.as_ref().and_then(|id| self.games.iter().position(|g| &g.id == id)));
-                    let frac = ((h - min_h) / (hero_h - min_h).max(1.0)).clamp(0.0, 1.0);
-                    match shown {
-                        Some(i) if h > min_h + 0.5 => {
-                            let w = ui.available_width();
-                            let gap = ui.spacing().item_spacing.y;
-                            let (space, _) = ui.allocate_exact_size(Vec2::new(w, h - gap * (1.0 - frac)), Sense::hover());
-                            let mut child = ui.new_child(egui::UiBuilder::new().max_rect(egui::Rect::from_min_size(space.min, Vec2::new(w, hero_h))));
-                            child.set_clip_rect(space.intersect(ui.clip_rect()));
-                            child.multiply_opacity(hero_a * if vedette.is_some() { 1.0 } else { frac });
-                            let r = self.hero(&mut child, i, hero_h, accent, time, tirage == Some(i), None);
-                            if let (Some(a), true) = (r, vedette.is_some()) {
-                                act = Some((i, a));
-                            }
+                match vedette.filter(|_| classique) {
+                    Some(i) => {
+                        // L'espace entre deux éléments s'ajoute : les jeux commencent juste à `hero_h`.
+                        let h = hero_h - ui.spacing().item_spacing.y;
+                        let (r, _) = ui.allocate_exact_size(Vec2::new(ui.available_width(), h), Sense::hover());
+                        let mut child = ui.new_child(egui::UiBuilder::new().max_rect(r));
+                        child.multiply_opacity(hero_a);
+                        if let Some(a) = self.hero(&mut child, i, h, accent, time, tirage == Some(i), None) {
+                            act = Some((i, a));
                         }
-                        _ => ui.add_space(min_h),
                     }
-                } else {
-                    ctx.data_mut(|d| d.remove::<Tween>(bid));
-                    ui.add_space(min_h);
+                    None => ui.add_space(min_h + montee.unwrap_or(0.0)),
                 }
                 egui::Frame::new().inner_margin(egui::Margin { left: MARGE as i8, right: MARGE as i8, top: 4, bottom: 24 }).show(ui, |ui| {
                     // la barre du haut est translucide : rien ne doit défiler dessous, sauf le bandeau
@@ -1040,6 +1062,7 @@ impl eframe::App for App {
                     let w = ((ui.available_width() - (cols - 1.0) * gap) / cols).floor();
                     let c = cols as usize;
                     let key = |k| ctx.input(|i| i.key_pressed(k));
+                    let avant = self.sel;
                     if popup || n == 0 {
                     } else if search_focused {
                         if key(egui::Key::Enter) {
@@ -1072,6 +1095,11 @@ impl eframe::App for App {
                         }
                     }
 
+                    // Au-dessus de la première rangée : la grande image.
+                    if vedette.is_some() && dispo == CLASSIQUE && self.sel == Some(0) && avant.is_some_and(|s| s < blocks[0].1.len().min(c)) && key(egui::Key::ArrowUp) && !search_focused {
+                        (self.sel, self.sel_moved, self.remonte) = (None, false, true);
+                        ctx.request_repaint();
+                    }
                     if pad_fav {
                         act = self.sel.map(|s| order[s]).or(vedette).map(|i| (i, Act::Fav));
                     }
@@ -1122,14 +1150,25 @@ impl eframe::App for App {
                         }
                     }
                 });
+                // Même avec peu de jeux, ils peuvent monter jusqu'en haut.
+                if classique && vedette.is_some() {
+                    ui.add_space((course + full.height() - ui.min_rect().height()).max(0.0));
+                }
             }));
 
             if a_la_main {
                 (rescan, manual) = (true, true);
             }
             let off = scroll.map_or(off_page, |s| s.state.clamped_offset().y);
+            if classique {
+                let e = if vedette.is_some() { course - off } else { montee.unwrap_or(0.0) };
+                if e != self.ecart {
+                    self.ecart = e;
+                    ctx.request_repaint();
+                }
+            }
             let bar = egui::Rect::from_min_size(full.min, Vec2::new(full.width(), BARRE_H));
-            let voile = if vedette.is_some() || vitrine || biblio { (off / 120.0).clamp(0.0, 1.0) } else { 1.0 };
+            let voile = if classique { 1.0 - image } else if vedette.is_some() || vitrine || biblio { (off / 120.0).clamp(0.0, 1.0) } else { 1.0 };
             ui.painter().rect_filled(bar, 0.0, fond().gamma_multiply(voile));
             let barre = ui.interact(bar, egui::Id::unique("barre"), Sense::click_and_drag());
             if cfg!(windows) {

@@ -146,6 +146,8 @@ pub(crate) struct Game {
     pub(crate) covers: Vec<Src>,
     pub(crate) hero: Vec<Src>,
     pub(crate) logo: Vec<Src>,
+    /// La grande image en plus fin, pour le plein cadre. Souvent vide.
+    pub(crate) affiche: Vec<Src>,
     pub(crate) last_played: u64,
     pub(crate) playtime: u32,
     pub(crate) dir: Option<PathBuf>,

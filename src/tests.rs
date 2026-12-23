@@ -200,7 +200,7 @@ fn cache_steam_en_morceaux() {
     let b = morceau(&[(10, "Game", "Premier"), (20, "Tool", "Outil"), (30, "game", "Deuxième"), (40, "game", "Pas à moi")]);
     let f = fiches_v42(&b, &HashSet::from([10, 20, 30])).unwrap();
     assert_eq!(f.iter().map(|f| (f.id, f.name.as_str())).collect::<Vec<_>>(), [(10, "Premier"), (30, "Deuxième")]);
-    assert_eq!(f[0].images, [Some("abc/library_capsule.jpg".into()), None, None]);
+    assert_eq!(f[0].images, [Some("abc/library_capsule.jpg".into()), None, None, None]);
     assert_eq!(fiches_v42(&morceau(&[]), &HashSet::new()), Some(vec![]));
     for n in 0..b.len() {
         fiches_v42(&b[..n], &HashSet::from([10, 30]));

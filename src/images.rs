@@ -77,6 +77,8 @@ pub(crate) enum Kind {
     /// La pochette en 600 × 900, pour l'éventail et la scène.
     Grande,
     Hero,
+    /// La même en deux fois plus fin, pour remplir la fenêtre.
+    Affiche,
     /// L'image large, réduite pour le collage.
     Bande,
     Logo,
@@ -112,6 +114,7 @@ pub(crate) fn process(job: &Job, cache: &Path) -> Option<ColorImage> {
             Kind::Cover => color_image(fit(img, is_hero(src), 1)),
             Kind::Grande => color_image(fit(img, is_hero(src), 2)),
             Kind::Bande => color_image(shrink(img, 900, 900).to_rgba8()),
+            Kind::Affiche => color_image(shrink(img, 3840, 2160).to_rgba8()),
             Kind::Hero => color_image(shrink(img, 1920, 1920).to_rgba8()),
             Kind::Logo => color_image(shrink(img, 960, 480).to_rgba8()),
             Kind::Avatar => color_image(img.resize_to_fill(64, 64, f).to_rgba8()),

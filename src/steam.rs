@@ -75,7 +75,8 @@ pub(crate) fn kv(b: &[u8], o: &mut usize, st: Option<&[String]>) -> Option<V> {
 pub(crate) struct Fiche {
     pub(crate) id: u32,
     pub(crate) name: String,
-    pub(crate) images: [Option<String>; 3],
+    /// En dernier : la grande image en 3840 × 1240, quand elle existe.
+    pub(crate) images: [Option<String>; 4],
 }
 
 fn fiche(id: u32, r: &V) -> Option<Fiche> {
@@ -83,11 +84,11 @@ fn fiche(id: u32, r: &V) -> Option<Fiche> {
     if !c.get("type").and_then(V::s)?.eq_ignore_ascii_case("game") {
         return None;
     }
-    let img = |k: &str| {
-        let i = c.get("library_assets_full")?.get(k)?.get("image")?;
+    let img = |k: &str, taille: &str| {
+        let i = c.get("library_assets_full")?.get(k)?.get(taille)?;
         i.get("french").or_else(|| i.get("english"))?.s().filter(|s| !s.contains("..")).map(str::to_string)
     };
-    Some(Fiche { id, name: c.get("name")?.s()?.to_string(), images: [img("library_capsule"), img("library_hero"), img("library_logo")] })
+    Some(Fiche { id, name: c.get("name")?.s()?.to_string(), images: [img("library_capsule", "image"), img("library_hero", "image"), img("library_logo", "image"), img("library_hero", "image2x")] })
 }
 
 /// Les jeux du compte. Depuis décembre 2026, Steam range ses fiches dans `appcache/appinfo/appinfo_00..ff.vdf` ;
@@ -284,8 +285,8 @@ fn du_cdn(id: &str, img: Option<&String>, ancien: &str, nom: &str) -> Vec<Src> {
     v
 }
 
-/// (pochette, grande image, logo)
-pub(crate) fn steam_images(root: &Path, id: &str, dir: Option<&Path>, images: &[Option<String>; 3]) -> [Vec<Src>; 3] {
+/// (pochette, grande image, logo, grande image deux fois plus fine)
+pub(crate) fn steam_images(root: &Path, id: &str, dir: Option<&Path>, images: &[Option<String>; 4]) -> [Vec<Src>; 4] {
     let cache = |n: &'static str| Src::Cache(root.to_path_buf(), id.to_string(), n);
     let mut hero = vec![cache("library_hero.jpg")];
     hero.extend(du_cdn(id, images[1].as_ref(), "library_hero.jpg", "hero"));
@@ -297,7 +298,8 @@ pub(crate) fn steam_images(root: &Path, id: &str, dir: Option<&Path>, images: &[
     v.extend([cache("header.jpg"), cache("library_header.jpg")]);
     v.push(Src::Url(cdn(id, "header.jpg"), format!("steam_{id}_h.jpg")));
     v.extend(hero.iter().cloned());
-    [v, hero, logo]
+    let affiche = images[3].iter().map(|i| Src::Url(cdn(id, i), format!("steam_{id}_affiche.jpg"))).collect();
+    [v, hero, logo, affiche]
 }
 
 pub(crate) fn steam_user(root: &Path) -> Option<(String, String)> {
@@ -373,7 +375,7 @@ pub(crate) fn scan_steam() -> Vec<Game> {
     let Some(root) = steam_root() else { return vec![] };
     let played = steam_playtime(&root);
     let fiches = steam_owned(&root);
-    let aucune = [None, None, None];
+    let aucune = [None, None, None, None];
     let mut libs = vec![];
     if let Ok(t) = fs::read_to_string(root.join("steamapps/libraryfolders.vdf")) {
         for l in t.lines() {
@@ -421,7 +423,7 @@ pub(crate) fn scan_steam() -> Vec<Game> {
             let folder = lib.join("steamapps").join("common").join(&dir);
             let (pt, lp) = played.get(&id).copied().unwrap_or((0, 0));
             let images = id.parse().ok().and_then(|n: u32| fiches.iter().find(|f| f.id == n)).map_or(&aucune, |f| &f.images);
-            let [covers, hero, logo] = steam_images(&root, &id, Some(&folder), images);
+            let [covers, hero, logo, affiche] = steam_images(&root, &id, Some(&folder), images);
             let (installed, update) = etat(flags);
             out.insert(
                 format!("steam:{id}"),
@@ -430,6 +432,7 @@ pub(crate) fn scan_steam() -> Vec<Game> {
                     covers,
                     hero,
                     logo,
+                    affiche,
                     launch_url: format!("steam://rungameid/{id}"),
                     install_url: format!("steam://install/{id}"),
                     name,
@@ -454,7 +457,7 @@ pub(crate) fn scan_steam() -> Vec<Game> {
         }
         let id = aid.to_string();
         let (pt, lp) = played.get(&id).copied().unwrap_or((0, 0));
-        let [covers, hero, logo] = steam_images(&root, &id, None, &images);
+        let [covers, hero, logo, affiche] = steam_images(&root, &id, None, &images);
         out.insert(
             key.clone(),
             Game {
@@ -462,6 +465,7 @@ pub(crate) fn scan_steam() -> Vec<Game> {
                 covers,
                 hero,
                 logo,
+                affiche,
                 launch_url: format!("steam://rungameid/{id}"),
                 install_url: format!("steam://install/{id}"),
                 name,

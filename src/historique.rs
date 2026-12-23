@@ -15,6 +15,21 @@ pub(crate) struct Etape {
 /// De la plus récente à la plus ancienne. À compléter à chaque version : un test vérifie que la première est la bonne.
 pub(crate) const HISTORIQUE: &[Etape] = &[
     Etape {
+        version: "2.3.4",
+        nom: None,
+        date: "décembre 2026",
+        blocs: &[
+            ("Disposition Classique", &[
+                "Ton dernier jeu remplit la fenêtre à l'ouverture, avec une image deux fois plus fine sur Steam. Descends pour voir tous tes jeux.",
+                "Un onglet ou un filtre mène droit aux jeux.",
+            ]),
+            ("Corrigé", &[
+                "Un jeu mis en favori reste aussi dans la liste de sa plateforme.",
+                "La croix des messages les ferme vraiment.",
+            ]),
+        ],
+    },
+    Etape {
         version: "2.3.1",
         nom: None,
         date: "décembre 2026",

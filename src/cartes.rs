@@ -127,31 +127,16 @@ impl App {
     pub(crate) fn hero(&mut self, ui: &mut egui::Ui, i: usize, h: f32, accent: Color32, now_t: f64, tirage: bool, etiquette: Option<&str>) -> Option<Act> {
         let (rect, resp) = ui.allocate_exact_size(Vec2::new(ui.available_width(), h), Sense::click());
         let g = self.games[i].clone();
-        let hero = self.image(now_t, format!("hero:{}", g.id), Kind::Hero, || (g.hero.clone(), Self::cover_srcs(&g)));
         let ctx = ui.ctx().clone();
-        let hero_a = self.alpha(&ctx, &format!("hero:{}", g.id));
-        let p = ui.painter_at(rect);
-        // Le bas du bandeau s'efface dans la lumière du jeu, ou dans ce qu'il y a derrière la fenêtre.
-        let cut = Some(rect.max.y - h * 0.5);
-        quad(&p, rect, [SURFACE; 4], None, cut);
-        if hero.is_none() || hero_a < 1.0 {
-            let pl = placeholder(&g.name);
-            quad(&p, rect, [SURFACE, pl, pl, SURFACE], None, cut);
+        // Sans étiquette : la disposition Classique, où l'image remplit déjà la fenêtre derrière.
+        let plein = etiquette.is_none();
+        let text_w = (rect.width() * 0.55).clamp(320.0, 600.0);
+        if !plein {
+            self.image_bandeau(ui, rect, &g, text_w, now_t);
         }
-        if let Some(t) = &hero {
-            quad(&p, rect, [Color32::WHITE.gamma_multiply(hero_a); 4], Some((t.id(), cover_uv(t.resolution_vec2(), rect))), cut);
-        }
-        let w = rect.width();
-        let text_w = (w * 0.55).clamp(320.0, 600.0);
-        let plateau = rect.min.x + MARGE + text_w;
-        let ombre = FOND.gamma_multiply(0.86);
-        let t = Color32::TRANSPARENT;
-        quad(&p, egui::Rect::from_min_max(rect.min, egui::pos2(plateau, rect.max.y)), [ombre; 4], None, cut);
-        quad(&p, egui::Rect::from_min_max(egui::pos2(plateau, rect.min.y), egui::pos2(plateau + w * 0.3, rect.max.y)), [ombre, t, t, ombre], None, cut);
-        gradient(&p, egui::Rect::from_min_max(rect.min, egui::pos2(rect.max.x, rect.min.y + 120.0)), FOND.gamma_multiply(0.7), t, false);
 
         let x0 = rect.min.x + MARGE;
-        let btn_y = rect.max.y - (if h < 400.0 { 30.0 } else { 44.0 }) - 46.0;
+        let btn_y = rect.max.y - (if plein { 8.0 } else if h < 400.0 { 30.0 } else { 44.0 }) - 46.0;
         let last = self.last(&g);
         let mut info: Vec<String> = vec![];
         if g.playtime > 0 {
@@ -179,7 +164,32 @@ impl App {
         let haut = ctx.content_rect().min.y + BARRE_H;
         ui.set_clip_rect(ui.clip_rect().intersect(egui::Rect::everything_below(haut)));
         let p = ui.painter_at(rect);
-        self.fiche(ui, &p, i, egui::pos2(x0, btn_y), Vec2::new(text_w, (h * 0.3).min(h - 244.0).clamp(70.0, 150.0)), Some(label), info.join("  ·  "), tirage, accent, now_t).or(menu)
+        self.fiche(ui, &p, i, egui::pos2(x0, btn_y), Vec2::new(text_w, (h * 0.3).min(h - 244.0).clamp(70.0, if plein { 210.0 } else { 150.0 })), Some(label), info.join("  ·  "), tirage, accent, now_t).or(menu)
+    }
+
+    fn image_bandeau(&mut self, ui: &egui::Ui, rect: egui::Rect, g: &Game, text_w: f32, now_t: f64) {
+        let h = rect.height();
+        let hero = self.image(now_t, format!("hero:{}", g.id), Kind::Hero, || (g.hero.clone(), Self::cover_srcs(g)));
+        let ctx = ui.ctx().clone();
+        let hero_a = self.alpha(&ctx, &format!("hero:{}", g.id));
+        let p = ui.painter_at(rect);
+        // Le bas du bandeau s'efface dans la lumière du jeu, ou dans ce qu'il y a derrière la fenêtre.
+        let cut = Some(rect.max.y - h * 0.5);
+        quad(&p, rect, [SURFACE; 4], None, cut);
+        if hero.is_none() || hero_a < 1.0 {
+            let pl = placeholder(&g.name);
+            quad(&p, rect, [SURFACE, pl, pl, SURFACE], None, cut);
+        }
+        if let Some(t) = &hero {
+            quad(&p, rect, [Color32::WHITE.gamma_multiply(hero_a); 4], Some((t.id(), cover_uv(t.resolution_vec2(), rect))), cut);
+        }
+        let w = rect.width();
+        let plateau = rect.min.x + MARGE + text_w;
+        let ombre = FOND.gamma_multiply(0.86);
+        let t = Color32::TRANSPARENT;
+        quad(&p, egui::Rect::from_min_max(rect.min, egui::pos2(plateau, rect.max.y)), [ombre; 4], None, cut);
+        quad(&p, egui::Rect::from_min_max(egui::pos2(plateau, rect.min.y), egui::pos2(plateau + w * 0.3, rect.max.y)), [ombre, t, t, ombre], None, cut);
+        gradient(&p, egui::Rect::from_min_max(rect.min, egui::pos2(rect.max.x, rect.min.y + 120.0)), FOND.gamma_multiply(0.7), t, false);
     }
 
     /// Le logo du jeu (ou son nom), ses chiffres et ses boutons. `pos` : le coin des boutons ; `place` : largeur du texte, hauteur du logo.
@@ -195,7 +205,9 @@ impl App {
         }
         let logo_a = self.alpha(&ctx, &logo_key);
         let (x0, btn_y, text_w) = (pos.x, pos.y, place.x);
-        let info_g = one_line(p, &info, FontId::proportional(16.0), DOUX, text_w);
+        // Sur l'image en plein cadre, le gris doux se perdrait dans un ciel clair.
+        let encre = if self.st.disposition == CLASSIQUE { Color32::from_gray(228) } else { DOUX };
+        let info_g = one_line(p, &info, FontId::proportional(16.0), encre, text_w);
         let info_y = btn_y - 20.0 - info_g.size().y;
         let title_bottom = info_y - 12.0;
         let max_logo = Vec2::new(text_w.min(440.0), place.y);
@@ -220,7 +232,7 @@ impl App {
         if let Some(label) = label {
             p.text(egui::pos2(x0, title_top - 12.0), egui::Align2::LEFT_BOTTOM, label, FontId::new(15.0, gras()), Color32::WHITE);
         }
-        p.galley(egui::pos2(x0, info_y), info_g, DOUX);
+        p.galley(egui::pos2(x0, info_y), info_g, encre);
 
         self.boutons_jeu(ui, p, &g, pos, tirage, accent)
     }
