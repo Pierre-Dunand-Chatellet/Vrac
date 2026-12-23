@@ -63,6 +63,14 @@ Les LISEZMOI du zip et de l'archive expliquent le reste. Page de présentation :
 
 ![Le menu du clic droit, avec le rangement dans les collections](docs/menu.jpg)
 
+![La disposition Bibliothèque : tous les jeux dans une liste à gauche, par plateforme, et la page du jeu à droite](docs/bibliotheque.jpg)
+
+![La disposition Éventail : les pochettes tenues comme des cartes](docs/eventail.jpg)
+
+![La disposition Scène : des boîtiers en relief et leur reflet](docs/scene.jpg)
+
+![La disposition Collage : une mosaïque de pochettes et de grandes images](docs/collage.jpg)
+
 ![Le panneau des amis Steam](docs/amis.jpg)
 
 ![L'onglet Profil : chiffres, jeux les plus joués en tubes, derniers lancés](docs/profil.jpg)
