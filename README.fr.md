@@ -41,7 +41,7 @@ Les versions Linux et macOS n’ont été ouvertes que sur les machines de test 
 
 ## Confidentialité et signature
 
-Vrac n’a ni publicité ni statistiques, et ne m’envoie rien. La [page confidentialité](PRIVACY.md) liste tous les serveurs qu’il contacte. La [page signature](CODE_SIGNING_POLICY.md) (en anglais) dit comment les versions Windows seront signées.
+Vrac n’a ni publicité ni statistiques, et ne m’envoie rien. La [page confidentialité](PRIVACY.md) liste tous les serveurs qu’il contacte. Les versions actuelles ne sont pas signées. Une demande est en cours auprès de [SignPath Foundation](https://signpath.org/), qui signe gratuitement les projets open source avec [SignPath.io](https://about.signpath.io/). La [page signature](CODE_SIGNING_POLICY.md) (en anglais) dit comment les versions Windows seront signées si elle est acceptée.
 
 ## Compiler
 

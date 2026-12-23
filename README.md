@@ -41,7 +41,7 @@ The Linux and macOS versions have only been opened on GitHub’s test machines s
 
 ## Privacy and signing
 
-Vrac has no ads and no analytics, and sends me nothing. The [privacy policy](PRIVACY.md) lists every server it contacts. The [code signing policy](CODE_SIGNING_POLICY.md) says how Windows releases will be signed.
+Vrac has no ads and no analytics, and sends me nothing. The [privacy policy](PRIVACY.md) lists every server it contacts. Current releases are not signed. Vrac is applying to [SignPath Foundation](https://signpath.org/), which provides free code signing for open source projects through [SignPath.io](https://about.signpath.io/). The [code signing policy](CODE_SIGNING_POLICY.md) says how Windows releases will be signed if the application is accepted.
 
 ## Build it
 
