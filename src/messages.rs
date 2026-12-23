@@ -6,7 +6,11 @@ use crate::*;
 pub(crate) enum Geste {
     /// Une action sur le jeu qui a cet identifiant.
     Jeu(String, Act),
-    Telecharger,
+    /// Installer cette version de Vrac.
+    Installer(String),
+    Relancer,
+    /// La page des versions sur GitHub.
+    Page,
     /// Ne plus parler de cette version de Vrac.
     PlusTard(String),
 }
@@ -30,6 +34,8 @@ pub(crate) struct Message {
     pub(crate) duree: f64,
     /// Réponse à un geste : la suivante la remplace, elles ne s'empilent pas.
     pub(crate) reponse: bool,
+    /// Suit le téléchargement de la mise à jour de Vrac.
+    pub(crate) progres: bool,
     pub(crate) debut: f64,
     pub(crate) fin: f64,
     pub(crate) id: u64,
@@ -38,7 +44,7 @@ pub(crate) struct Message {
 impl Message {
     pub(crate) fn new(image: Image, titre: impl Into<String>, texte: impl Into<String>) -> Self {
         let decor = if let Image::Jeu(id) = &image { Some(id.clone()) } else { None };
-        Message { image, decor, titre: titre.into(), texte: texte.into(), boutons: vec![], duree: 8.0, reponse: false, debut: -1.0, fin: f64::INFINITY, id: 0 }
+        Message { image, decor, titre: titre.into(), texte: texte.into(), boutons: vec![], duree: 8.0, reponse: false, progres: false, debut: -1.0, fin: f64::INFINITY, id: 0 }
     }
     pub(crate) fn bouton(mut self, nom: &'static str, geste: Geste) -> Self {
         self.boutons.push((nom, geste));
@@ -59,12 +65,12 @@ pub(crate) fn range_message(pile: &mut Vec<Message>, m: Message) {
     }
 }
 
-fn signe_alerte(p: &egui::Painter, c: egui::Pos2, col: Color32) {
+pub(crate) fn signe_alerte(p: &egui::Painter, c: egui::Pos2, col: Color32) {
     p.rect_filled(egui::Rect::from_center_size(c + Vec2::new(0.0, -4.0), Vec2::new(4.0, 15.0)), 2.0, col);
     p.circle_filled(c + Vec2::new(0.0, 9.0), 2.6, col);
 }
 
-fn signe_fait(p: &egui::Painter, c: egui::Pos2, col: Color32) {
+pub(crate) fn signe_fait(p: &egui::Painter, c: egui::Pos2, col: Color32) {
     p.line(vec![c + Vec2::new(-8.0, 0.0), c + Vec2::new(-2.5, 6.0), c + Vec2::new(8.0, -6.0)], egui::Stroke::new(3.0, col));
 }
 
@@ -115,8 +121,8 @@ impl App {
     }
 
     pub(crate) fn annonce_version(&mut self, v: String) {
-        let m = Message::new(Image::Signe(draw_download_plein, Color32::WHITE), format!("Vrac {v} est disponible"), format!("Tu as la {}. Tes réglages sont gardés.", env!("CARGO_PKG_VERSION")));
-        self.annonce(Message { duree: f64::INFINITY, ..m }.bouton("Télécharger", Geste::Telecharger).bouton("Plus tard", Geste::PlusTard(v)));
+        let m = Message::new(Image::Signe(draw_download_plein, Color32::WHITE), format!("Vrac {v} est disponible"), format!("Tu as la {}. {}", env!("CARGO_PKG_VERSION"), if POSSIBLE { "Vrac se relance tout seul." } else { "Tes réglages sont gardés." }));
+        self.annonce(Message { duree: f64::INFINITY, ..m }.bouton(if POSSIBLE { "Mettre à jour" } else { "Télécharger" }, Geste::Installer(v.clone())).bouton("Plus tard", Geste::PlusTard(v)));
     }
 
     /// `ancre` : le coin haut droit de la pile. `s` : l'échelle, plus grande sur une télé.
@@ -132,6 +138,10 @@ impl App {
             let Some(k) = self.messages.iter().position(|x| x.id == m.id) else { continue };
             if grand {
                 m.boutons.clear();
+            }
+            if m.progres {
+                let r = self.maj.as_ref().map_or(1.0, |m| m.recu);
+                m.texte = if r < 1.0 { format!("Téléchargement… {} %", (r * 100.0) as u32) } else { "Vérification, puis Vrac se relance.".into() };
             }
             if m.debut < 0.0 {
                 (self.messages[k].debut, self.messages[k].fin) = (time, time + m.duree);
@@ -174,7 +184,9 @@ impl App {
                         self.act(ctx, i, a);
                     }
                 }
-                Geste::Telecharger => open_url(DERNIERE),
+                Geste::Installer(v) => self.mets_a_jour(ctx, v, false),
+                Geste::Relancer => self.relance(ctx),
+                Geste::Page => open_url(DERNIERE),
                 Geste::PlusTard(v) => {
                     self.st.version_ignoree = v;
                     self.version = None;
@@ -242,17 +254,26 @@ impl App {
         } + 14.0 * s;
 
         let mut ferme = false;
-        let croix = egui::Rect::from_min_size(egui::pos2(r.max.x - 34.0 * s, r.min.y + 4.0 * s), Vec2::splat(30.0 * s));
-        let cr = ui.interact(croix, ui.scope_id().with(("croix", m.id)), Sense::click());
-        cr.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, "Fermer le message"));
-        let ch = fade(&ctx, cr.id.with("survol"), cr.hovered(), 0.12);
-        if ch > 0.0 {
-            p.circle_filled(croix.center(), 12.0 * s, Color32::from_white_alpha((40.0 * ch) as u8));
+        // Une mise à jour en cours va jusqu'au bout : pas de croix.
+        if !m.progres {
+            let croix = egui::Rect::from_min_size(egui::pos2(r.max.x - 34.0 * s, r.min.y + 4.0 * s), Vec2::splat(30.0 * s));
+            let cr = ui.interact(croix, ui.scope_id().with(("croix", m.id)), Sense::click());
+            cr.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, "Fermer le message"));
+            let ch = fade(&ctx, cr.id.with("survol"), cr.hovered(), 0.12);
+            if ch > 0.0 {
+                p.circle_filled(croix.center(), 12.0 * s, Color32::from_white_alpha((40.0 * ch) as u8));
+            }
+            let (c, d, trait_) = (croix.center(), 4.0 * s, egui::Stroke::new(1.6 * s, Color32::from_gray(235)));
+            p.line_segment([c - Vec2::splat(d), c + Vec2::splat(d)], trait_);
+            p.line_segment([c + Vec2::new(-d, d), c + Vec2::new(d, -d)], trait_);
+            ferme |= cr.clicked();
         }
-        let (c, d, trait_) = (croix.center(), 4.0 * s, egui::Stroke::new(1.6 * s, Color32::from_gray(235)));
-        p.line_segment([c - Vec2::splat(d), c + Vec2::splat(d)], trait_);
-        p.line_segment([c + Vec2::new(-d, d), c + Vec2::new(d, -d)], trait_);
-        ferme |= cr.clicked();
+        if m.progres {
+            let part = self.maj.as_ref().map_or(1.0, |m| m.recu);
+            let fond = egui::Rect::from_min_size(egui::pos2(x, r.max.y - 18.0 * s), Vec2::new(r.max.x - marge - x, 5.0 * s));
+            p.rect_filled(fond, 2.5 * s, Color32::from_white_alpha(40));
+            p.rect_filled(fond.with_max_x(fond.min.x + fond.width() * part.max(0.03)), 2.5 * s, Color32::WHITE);
+        }
 
         // Un seul bouton : à droite du texte. Deux : dessous.
         let mut bx = if deux { x } else { r.max.x - marge };
@@ -283,7 +304,7 @@ impl App {
         let mut job = egui::text::LayoutJob::simple(m.texte.clone(), FontId::proportional(14.0 * s), Color32::from_gray(226), limite - x);
         job.wrap.max_rows = 2;
         let texte = p.layout_job(job);
-        let haut = bande.center().y - (titre.size().y + 3.0 * s + texte.size().y) / 2.0;
+        let haut = bande.center().y - if m.progres { 8.0 * s } else { 0.0 } - (titre.size().y + 3.0 * s + texte.size().y) / 2.0;
         let sous = haut + titre.size().y + 3.0 * s;
         p.galley(egui::pos2(x, haut), titre, Color32::WHITE);
         p.galley(egui::pos2(x, sous), texte, Color32::WHITE);
@@ -291,7 +312,7 @@ impl App {
     }
 }
 
-fn draw_download_plein(p: &egui::Painter, c: egui::Pos2, col: Color32) {
+pub(crate) fn draw_download_plein(p: &egui::Painter, c: egui::Pos2, col: Color32) {
     let t = egui::Stroke::new(3.0, col);
     p.line_segment([c + Vec2::new(0.0, -10.0), c + Vec2::new(0.0, 4.0)], t);
     p.line(vec![c + Vec2::new(-6.0, -2.0), c + Vec2::new(0.0, 4.5), c + Vec2::new(6.0, -2.0)], t);

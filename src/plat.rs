@@ -388,13 +388,19 @@ pub fn verrou(nom: &str) -> Option<isize> {
     extern "system" {
         fn CreateMutexW(attrs: *const std::ffi::c_void, owner: i32, name: *const u16) -> isize;
         fn GetLastError() -> u32;
+        fn CloseHandle(h: isize) -> i32;
     }
     const EXISTE_DEJA: u32 = 183;
     let dossier: String = path_key(&config_dir()).chars().map(|c| if c.is_alphanumeric() { c } else { '_' }).collect();
     let nom: Vec<u16> = format!("Local\\Vrac_{dossier}{nom}").encode_utf16().chain(Some(0)).collect();
     unsafe {
         let m = CreateMutexW(std::ptr::null(), 0, nom.as_ptr());
-        (m == 0 || GetLastError() != EXISTE_DEJA).then_some(m)
+        if m != 0 && GetLastError() == EXISTE_DEJA {
+            // Gardé ouvert, il resterait pris même une fois l'autre Vrac fermé.
+            CloseHandle(m);
+            return None;
+        }
+        Some(m)
     }
 }
 #[cfg(unix)]

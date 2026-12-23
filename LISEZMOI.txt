@@ -25,7 +25,9 @@ Ce qu'elle lit et ce qu'elle envoie
     dans %LOCALAPPDATA%\Vrac\covers. Si tu ajoutes une clé d'API Steam : une demande
     par minute à api.steampowered.com pour le statut des amis. Sans clé : la fiche publique
     de chaque ami sur steamcommunity.com, toutes les 2 minutes (Réglages > Amis pour
-    couper). Au démarrage : une demande à GitHub pour savoir s'il y a une nouvelle version.
+    couper). Au démarrage : une demande à GitHub pour savoir s'il y a une nouvelle version
+    (elle n'est téléchargée que si tu cliques sur « Mettre à jour », ou si tu as coché
+    « L'installer toute seule » dans Réglages > Général).
   - Tes réglages (favoris, jeux masqués, taille de fenêtre) sont dans
     %APPDATA%\Vrac\state.json. La clé d'API, si tu en mets une, est gardée dans le
     Gestionnaire d'identification de Windows (« Vrac/steam-api-key »), pas dans ce fichier.

@@ -15,6 +15,17 @@ pub(crate) struct Etape {
 /// De la plus récente à la plus ancienne. À compléter à chaque version : un test vérifie que la première est la bonne.
 pub(crate) const HISTORIQUE: &[Etape] = &[
     Etape {
+        version: "2.1.0",
+        nom: None,
+        date: "décembre 2026",
+        blocs: &[
+            ("Mise à jour en un clic", &[
+                "Plus besoin de retourner sur GitHub : « Mettre à jour » télécharge la nouvelle version, la vérifie et relance Vrac.",
+                "Réglages > Général : Vrac peut aussi l'installer tout seul, pour le prochain lancement.",
+            ]),
+        ],
+    },
+    Etape {
         version: "2.0.0",
         nom: None,
         date: "décembre 2026",

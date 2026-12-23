@@ -408,9 +408,14 @@ impl App {
             title(ui, "Mises à jour");
             *dirty |= ui.checkbox(&mut self.st.maj_annonce, "Prévenir quand un jeu a été mis à jour ou attend une mise à jour").changed();
             *dirty |= ui.checkbox(&mut self.st.nouvelle_version, "Chercher une nouvelle version de Vrac au démarrage").changed();
-            if let Some(v) = &self.version {
-                if ui.link(format!("Télécharger Vrac {v}")).clicked() {
-                    open_url(DERNIERE);
+            if POSSIBLE {
+                *dirty |= ui.add_enabled(self.st.nouvelle_version, egui::Checkbox::new(&mut self.st.maj_auto, "L'installer toute seule, pour le prochain lancement")).changed();
+            }
+            if let Some(v) = self.version.clone().filter(|_| self.maj.is_none()) {
+                if ui.button(format!("Passer à la {v}")).clicked() {
+                    let ctx = ui.ctx().clone();
+                    self.messages.retain(|m| m.duree.is_finite());
+                    self.mets_a_jour(&ctx, v, false);
                 }
             }
 

@@ -521,3 +521,36 @@ fn plateforme_suivante() {
     assert_eq!(autre_section(&ouvertes, 7, false), Some(4));
     assert_eq!(autre_section(&ouvertes, 5, true), None, "dans une section repliée");
 }
+
+#[test]
+fn fichier_de_la_mise_a_jour() {
+    let h = "AB".repeat(32);
+    let r = |url: &str, digest: serde_json::Value, size: u64| serde_json::json!({"assets":[{"name":"autre.zip"},{"name":"v.zip","browser_download_url":url,"digest":digest,"size":size}]});
+    let lis = |v| maj::fichier(&v, "v.zip", "https://bon/");
+    let bon = format!("sha256:{h}");
+    assert_eq!(lis(r("https://bon/v.zip", bon.clone().into(), 9)), Some(maj::Fichier { url: "https://bon/v.zip".into(), taille: 9, sha256: h.to_lowercase() }));
+    assert_eq!(lis(r("https://mauvais/v.zip", bon.clone().into(), 9)), None, "une autre adresse");
+    assert_eq!(lis(r("https://bon/v.zip", serde_json::Value::Null, 9)), None, "sans empreinte");
+    assert_eq!(lis(r("https://bon/v.zip", "sha256:12".into(), 9)), None);
+    assert_eq!(lis(r("https://bon/v.zip", bon.into(), 900_000_000)), None, "trop gros");
+}
+
+#[test]
+fn remplace_le_programme() {
+    let d = std::env::temp_dir().join(format!("vrac-maj-{}", std::process::id()));
+    fs::create_dir_all(&d).unwrap();
+    let (exe, neuf) = (d.join("Vrac.exe"), d.join("neuf"));
+    fs::write(&exe, "ancien").unwrap();
+    fs::write(&neuf, "abc").unwrap();
+    assert_eq!(maj::empreinte(&neuf).unwrap(), "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad");
+    assert!(maj::remplace(&exe, &d.join("absent")).is_err());
+    assert_eq!(fs::read_to_string(&exe).unwrap(), "ancien", "raté : rien n'a bougé");
+    maj::remplace(&exe, &neuf).unwrap();
+    assert_eq!(fs::read_to_string(&exe).unwrap(), "abc");
+    fs::write(d.join("Vrac.exe.ancienne-note.txt"), "à lui").unwrap();
+    maj::nettoie(&exe);
+    let mut reste: Vec<String> = fs::read_dir(&d).unwrap().map(|f| f.unwrap().file_name().to_string_lossy().into_owned()).collect();
+    reste.sort();
+    assert_eq!(reste, ["Vrac.exe", "Vrac.exe.ancienne-note.txt", "neuf"], "seuls les restes de Vrac partent");
+    fs::remove_dir_all(&d).unwrap();
+}

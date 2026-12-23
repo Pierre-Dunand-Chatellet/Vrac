@@ -13,6 +13,7 @@ mod historique;
 mod essais;
 mod images;
 mod jeux;
+mod maj;
 mod manette;
 mod messages;
 mod modele;
@@ -39,6 +40,7 @@ use epic::*;
 use historique::*;
 use images::*;
 use jeux::*;
+use maj::*;
 use manette::*;
 use messages::*;
 use modele::*;
@@ -70,9 +72,25 @@ fn main() -> eframe::Result {
             return Ok(());
         }
     }
+    // La nouvelle version se présente avant de remplacer l'ancienne : voir maj.rs.
+    if args.first().is_some_and(|a| a == "--version") {
+        use std::io::Write;
+        let _ = writeln!(std::io::stdout(), "{}", env!("CARGO_PKG_VERSION"));
+        return Ok(());
+    }
     plat::reprend_lanceur();
     // Gardé jusqu'à la fin : une deuxième fenêtre écraserait les réglages de la première.
-    let Some(_seul) = plat::seule_instance() else { return Ok(()) };
+    let seul = if args.first().is_some_and(|a| a == RELANCE) {
+        // L'ancienne version est en train de se fermer.
+        (0..100).find_map(|_| plat::verrou("").or_else(|| {
+            std::thread::sleep(std::time::Duration::from_millis(100));
+            None
+        }))
+    } else {
+        plat::seule_instance()
+    };
+    let Some(_seul) = seul else { return Ok(()) };
+    au_demarrage();
     // Avant de lire les réglages : sans eux, c'est une première installation, sans nouveautés à raconter.
     let deja_installe = state_path().exists() || state_path().with_extension("json.bak").exists();
     let st = load_state();

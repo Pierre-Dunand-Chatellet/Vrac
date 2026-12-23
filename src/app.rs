@@ -71,6 +71,7 @@ pub(crate) struct App {
     pub(crate) boutons: Vec<Bouton>,
     pub(crate) version_rx: Option<mpsc::Receiver<String>>,
     pub(crate) version: Option<String>,
+    pub(crate) maj: Option<Maj>,
     pub(crate) hasard: Option<String>,
     pub(crate) remonte: bool,
     /// Jeux installés affichés en ce moment : le tirage au sort se fait parmi eux.
@@ -229,6 +230,7 @@ impl App {
             boutons: vec![],
             version_rx,
             version: None,
+            maj: None,
             hasard: None,
             remonte: false,
             candidats: vec![],
@@ -679,9 +681,14 @@ impl eframe::App for App {
         if let Some(v) = self.version_rx.as_ref().and_then(|r| r.try_recv().ok()) {
             self.version = Some(v).filter(|v| *v != self.st.version_ignoree);
             if let Some(v) = self.version.clone() {
-                self.annonce_version(v);
+                if self.st.maj_auto && POSSIBLE {
+                    self.mets_a_jour(ctx, v, true);
+                } else {
+                    self.annonce_version(v);
+                }
             }
         }
+        self.suit_maj(ctx);
         self.libere_images(time);
         let accent = accent_of(&self.st);
         let mut rescan = ctx.input(|i| i.key_pressed(egui::Key::F5));
