@@ -402,7 +402,7 @@ impl App {
 
             *dirty |= ui.checkbox(&mut self.st.compter, "Compter le temps de jeu hors Steam").on_hover_text("Pendant la partie, une copie de Vrac sans fenêtre regarde toutes les 10 s si le jeu tourne encore. Elle s'arrête avec lui.").changed();
             if cfg!(windows) {
-                *dirty |= ui.checkbox(&mut self.st.grand_au_demarrage, "Ouvrir Vrac en plein écran manette").changed();
+                *dirty |= ui.checkbox(&mut self.st.grand_au_demarrage, "Ouvrir Vrac en plein écran si une manette est branchée").changed();
             }
 
             title(ui, "Mises à jour");

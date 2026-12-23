@@ -763,7 +763,7 @@ impl App {
                 change = true;
             }
         }
-        if cfg!(windows) {
+        if cfg!(windows) && MANETTE.load(Relaxed) {
             let (resp, h) = nav_button(ui, None, "Plein écran, pour la manette (F11)");
             draw_tele(ui.painter(), resp.rect.center(), mix(Color32::from_gray(215), Color32::WHITE, h));
             if resp.clicked() {

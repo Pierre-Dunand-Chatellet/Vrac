@@ -76,6 +76,8 @@ pub(crate) struct App {
     pub(crate) maj: Option<Maj>,
     pub(crate) hasard: Option<String>,
     pub(crate) remonte: bool,
+    /// Réglage « Ouvrir en plein écran » : au démarrage, laisse un instant à la manette pour être vue.
+    pub(crate) attend_manette: bool,
     /// Classique : hauteur de grande image encore visible au-dessus des jeux, à l'image d'avant.
     pub(crate) ecart: f32,
     /// Classique : la page monte vers les jeux. (hauteur au départ, début)
@@ -245,6 +247,7 @@ impl App {
             maj: None,
             hasard: None,
             remonte: false,
+            attend_manette: false,
             ecart: f32::INFINITY,
             montee: None,
             candidats: vec![],
@@ -266,7 +269,7 @@ impl App {
         app.apply_effects();
         app.rescan(&cc.egui_ctx);
         if app.st.grand_au_demarrage && cfg!(windows) {
-            app.bascule_grand(&cc.egui_ctx);
+            app.attend_manette = true;
         }
         app
     }
@@ -743,7 +746,20 @@ impl eframe::App for App {
         dirty |= closing;
         dirty |= self.fenetre_creation(ctx);
         dirty |= self.fenetre_journal(ctx, accent);
-        if cfg!(windows) && ctx.input(|i| i.key_pressed(egui::Key::F11)) || (!self.grand && self.boutons.contains(&Bouton::Menu)) {
+        let manette = MANETTE.load(Relaxed);
+        if self.attend_manette {
+            if manette && !self.grand {
+                self.bascule_grand(ctx);
+            }
+            // Passé ce délai, ou dès qu'on se sert de Vrac, il ne change plus de forme tout seul.
+            let servi = ctx.input(|i| i.pointer.any_pressed() || i.events.iter().any(|e| matches!(e, egui::Event::Key { .. } | egui::Event::Text(_))));
+            self.attend_manette = !manette && !servi && time < 5.0;
+        }
+        let f11 = cfg!(windows) && ctx.input(|i| i.key_pressed(egui::Key::F11));
+        if f11 && !manette && !self.grand {
+            self.rate("Pas de manette", "Branche une manette pour ouvrir le plein écran.");
+        }
+        if f11 && (manette || self.grand) || (!self.grand && self.boutons.contains(&Bouton::Menu)) {
             self.boutons.clear();
             self.bascule_grand(ctx);
         }

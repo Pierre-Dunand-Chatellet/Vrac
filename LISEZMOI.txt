@@ -58,7 +58,7 @@ Les onglets
 Astuces
   - Clic droit sur un jeu : dossier, page du magasin, pochette perso, masquer, désinstaller.
   - Collections : clic droit sur un jeu > Collections, pour faire tes propres listes.
-  - F11 (ou le bouton Menu de la manette) : plein écran avec de grandes pochettes, fait
+  - Manette branchée, F11 ou son bouton Menu : plein écran avec de grandes pochettes, fait
     pour jouer depuis le canapé. Échap ou B pour en sortir.
   - Jeux mis à jour : Vrac te le dit à l'ouverture, et l'écrit sous la pochette jusqu'à ta
     prochaine partie. Réglages > Général pour couper.

@@ -284,13 +284,17 @@ pub(crate) fn draw_person(p: &egui::Painter, c: egui::Pos2, col: Color32) {
 }
 
 pub(crate) fn draw_gear(p: &egui::Painter, c: egui::Pos2, col: Color32) {
-    use std::f32::consts::PI;
-    for k in 0..8 {
-        let d = Vec2::angled(k as f32 * PI / 4.0);
-        p.line_segment([c + d * 6.5, c + d * 9.5], egui::Stroke::new(3.2, col));
-    }
-    p.circle_stroke(c, 6.8, egui::Stroke::new(2.0, col));
-    p.circle_stroke(c, 2.6, egui::Stroke::new(1.8, col));
+    use std::f32::consts::{FRAC_PI_2, TAU};
+    // Six dents arrondies d'un seul trait, comme le bonhomme du Profil.
+    let bord: Vec<egui::Pos2> = (0..96)
+        .map(|k| {
+            let t = k as f32 * TAU / 96.0;
+            c + Vec2::angled(t + FRAC_PI_2) * (8.3 + 1.35 * (1.5 * (6.0 * t).cos()).tanh())
+        })
+        .collect();
+    let trait_ = egui::Stroke::new(2.0, col);
+    p.add(egui::Shape::closed_line(bord, trait_));
+    p.circle_stroke(c, 3.0, trait_);
 }
 
 pub(crate) fn draw_search(p: &egui::Painter, c: egui::Pos2, col: Color32) {

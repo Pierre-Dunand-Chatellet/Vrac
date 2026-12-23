@@ -22,6 +22,7 @@ impl App {
         self.grand = !self.grand;
         self.grand_sel = (0, 0);
         self.friends_open = false;
+        self.messages.retain(|m| !m.reponse);
         self.query.clear();
         self.sel = None;
         ctx.send_viewport_cmd(egui::ViewportCommand::Fullscreen(self.grand));
