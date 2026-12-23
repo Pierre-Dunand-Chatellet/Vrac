@@ -15,6 +15,18 @@ pub(crate) struct Etape {
 /// De la plus récente à la plus ancienne. À compléter à chaque version : un test vérifie que la première est la bonne.
 pub(crate) const HISTORIQUE: &[Etape] = &[
     Etape {
+        version: "2.3.1",
+        nom: None,
+        date: "décembre 2026",
+        blocs: &[
+            ("Nouveau lanceur Epic Games", &[
+                "Tes jeux Epic sont de retour : Epic a refait son lanceur et rangé ses fichiers ailleurs.",
+                "La liste « à installer » montre les jeux du compte Epic connecté.",
+                "Le temps de jeu et la dernière partie s'affichent aussi pour Epic.",
+            ]),
+        ],
+    },
+    Etape {
         version: "2.1.0",
         nom: None,
         date: "décembre 2026",

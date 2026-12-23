@@ -14,7 +14,7 @@ pub(crate) fn setup_lines() -> Vec<(bool, String)> {
         None => v.push((false, "Steam introuvable".to_string())),
     }
     if !cfg!(all(unix, not(target_os = "macos"))) {
-        let epic = epic_data().join("Manifests").exists();
+        let epic = epic_data().join("Manifests").exists() || plat::epic_neuf().join("installations.jsonl").exists();
         v.push((epic, if epic { "Epic Games Launcher trouvé" } else { "Epic Games Launcher introuvable" }.to_string()));
     }
     v

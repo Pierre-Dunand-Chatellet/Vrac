@@ -44,8 +44,9 @@ Les onglets
     des profils privés. Une clé d'API Steam (facultative, Réglages > Amis) donne la
     vraie liste. Bouton Jouer si tu as le même jeu. Clic droit : écrire, profil, épingler.
     Clique sur un ami pour lui écrire dans Steam.
-  - Epic : la liste « à installer » vient du cache du lanceur Epic, elle peut contenir
-    des jeux que tu n'as pas. Epic ne garde pas le temps de jeu sur le PC.
+  - Epic : avec le lanceur de décembre 2026, Vrac montre les jeux du compte connecté et
+    leur temps de jeu. Avec l'ancien, la liste « à installer » peut contenir des jeux
+    que tu n'as pas, et le temps de jeu n'y est pas.
   - GOG, EA, Ubisoft, Battle.net, Amazon : les jeux installés. Pas encore essayé avec de
     vrais jeux : dis-moi s'il en manque.
   - Xbox : les jeux du Microsoft Store et de l'appli Xbox installés sur le PC.

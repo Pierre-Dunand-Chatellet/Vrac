@@ -554,3 +554,41 @@ fn remplace_le_programme() {
     assert_eq!(reste, ["Vrac.exe", "Vrac.exe.ancienne-note.txt", "neuf"], "seuls les restes de Vrac partent");
     fs::remove_dir_all(&d).unwrap();
 }
+
+#[test]
+fn nouveau_lanceur_epic() {
+    let d = std::env::temp_dir().join(format!("vrac-epic-{}", std::process::id()));
+    let ecris = |f: &str, t: &str| {
+        let f = d.join(f);
+        fs::create_dir_all(f.parent().unwrap()).unwrap();
+        fs::write(f, t).unwrap();
+    };
+    assert!(scan_epic_neuf(&d).is_empty(), "ancien lanceur : rien à lire ici");
+    ecris("installations.jsonl", r#"{"version":1,"entries":2}
+{"installationId":"A","complete":false,"dir":"C:\\Jeux\\Un","namespace":"n1","itemId":"i1","artifactId":"Un","version":"1","pendingVersion":"2"}
+{"installationId":"B","complete":true,"dir":"C:\\Jeux\\Parti","namespace":"n2","itemId":"i2","artifactId":"Parti","version":"1"}
+{"installationId":"A","complete":true,"dir":"C:\\Jeux\\Un","namespace":"n1","itemId":"i1","artifactId":"Un","version":"2"}
+{"installationId":"B","deleted":true}
+{"installationId":"C","complete":true,"parentInstallationId":"A","dir":"C:\\Jeux\\Un","namespace":"n1","itemId":"i3","artifactId":"Extension","version":"1"}
+{"installationId":"D","complete":true,"dir":"C:\\UE","namespace":"ue","itemId":"i4","artifactId":"UE_5.9","version":"1"}
+{"installationId":"E","complete":false,"dir":"C:\\Jeux\\Sans fiche","namespace":"n5","itemId":"i5","artifactId":"Cinq"}
+{"installationId":"F","complete":false,"dir":"C:\\Jeux\\Six","namespace":"n6","itemId":"i6","artifactId":"Six","version":"1"}
+{"installationId":"A","comp"#);
+    ecris("cache/prod/catalog-cache.json", r#"{"items":{"i1":{"item":{"id":"i1","namespace":"n1","title":"Le Un®","categories":[{"path":"games"}],"releaseInfo":[{"appId":"Un"}],"keyImages":[{"type":"DieselGameBoxTall","url":"https://e/1.jpg"}]}}}}"#);
+    ecris("cache/prod/account/x/library-cache.json", r#"{"items":[
+        {"appId":{"namespaceId":"n1","itemId":"i1","appName":"Un"},"recordType":"APPLICATION","title":"Le Un","owned":true},
+        {"appId":{"namespaceId":"n7","itemId":"i7","appName":"Sept"},"recordType":"APPLICATION","title":"Sept","owned":true},
+        {"appId":{"namespaceId":"n8","itemId":"i8","appName":"Huit"},"recordType":"APPLICATION","title":"Huit","owned":false}]}"#);
+    ecris("cache/prod/account/x/playtime-cache.json", r#"{"items":[{"artifactId":"Un","totalTime":23435}]}"#);
+    ecris("cache/disk-size-cache.json", r#"{"entries":[{"app_id":{"appName":"Un"},"bytes":500.0}]}"#);
+    ecris("last-played.json", r#"{"x":{"n1:i1:Un":"2026-12-11T21:53:36.837+00:00"}}"#);
+    let v = scan_epic_neuf(&d);
+    let etat: Vec<_> = v.iter().map(|g| (g.id.as_str(), g.name.as_str(), g.installed, g.update, g.downloading)).collect();
+    #[cfg(windows)]
+    assert_eq!(etat, [("epic:Un", "Le Un", true, false, false), ("epic:Cinq", "Sans fiche", false, false, true), ("epic:Six", "Six", true, true, false), ("epic:Sept", "Sept", false, false, false)]);
+    assert_eq!(etat.len(), 4);
+    assert_eq!((v[0].version.as_str(), v[0].playtime, v[0].size, v[0].last_played), ("2", 390, 500, 1_797_026_016));
+    assert_eq!(v[0].launch_url, "com.epicgames.launcher://apps/n1%3Ai1%3AUn?action=launch&silent=true");
+    assert_eq!((date_iso("1970-01-01T00:00:00Z"), date_iso("2024-02-29T00:00:00Z"), date_iso("n'importe quoi")), (0, 1_709_164_800, 0));
+    fs::remove_dir_all(&d).unwrap();
+}

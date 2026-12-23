@@ -155,6 +155,12 @@ pub fn epic_candidates() -> Vec<PathBuf> {
     }
 }
 
+/// Les données du lanceur Epic refait en décembre 2026, qui efface celles de l'ancien.
+pub fn epic_neuf() -> PathBuf {
+    let d = if cfg!(windows) { var_dir("LOCALAPPDATA").unwrap_or_default() } else { home().join("Library/Application Support") };
+    d.join("com.epicgames.eglv2")
+}
+
 pub fn local_offset() -> i64 {
     #[cfg(windows)]
     {

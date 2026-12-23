@@ -429,7 +429,7 @@ impl App {
             for (ok, t) in &self.diag {
                 ui.label(RichText::new(format!("{}  {t}", if *ok { "OK " } else { "Non" })).color(if *ok { Color32::from_rgb(0x4a, 0xde, 0x80) } else { ECHEC }));
             }
-            ui.label(RichText::new("Epic : la liste « à installer » vient du cache du lanceur Epic, pas de ta vraie bibliothèque : elle peut contenir des jeux que tu n'as pas.").color(gray));
+            ui.label(RichText::new("Epic : avec le lanceur de décembre 2026, la liste « à installer » est celle du compte connecté. Avec l'ancien, elle peut contenir des jeux que tu n'as pas.").color(gray));
             ui.add_space(10.0);
             ui.label(RichText::new("Clavier : flèches pour choisir, Entrée pour lancer (dans la Bibliothèque, gauche et droite changent de plateforme), tape du texte pour chercher, Échap pour effacer, F5 pour rescanner.").color(gray));
             if cfg!(windows) {

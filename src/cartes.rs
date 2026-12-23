@@ -95,7 +95,7 @@ impl App {
         p.galley(egui::pos2(rect.min.x + 1.0, cover.max.y + 28.0), sub, DOUX);
 
         let mut tip = match (g.installed, g.update) {
-            (false, _) if g.downloading => "Téléchargement en cours (ouvre Steam)".to_string(),
+            (false, _) if g.downloading => "Téléchargement en cours (clique pour ouvrir le lanceur)".to_string(),
             (false, _) => "Installer (ouvre Steam / Epic)".to_string(),
             (true, true) => "Lancer (Steam fera d'abord la mise à jour)".to_string(),
             (true, false) => "Lancer".to_string(),
