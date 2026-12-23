@@ -2,6 +2,8 @@
 name = "vrac"
 version = "2.4.1"
 edition = "2021"
+license = "MIT"
+repository = "https://github.com/Pierre-Dunand-Chatellet/Vrac"
 
 [features]
 # Pilotage par fichier pour les essais : voir src/essais.rs

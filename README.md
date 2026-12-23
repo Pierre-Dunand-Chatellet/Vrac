@@ -90,6 +90,10 @@ Les LISEZMOI du zip et de l'archive expliquent le reste. Page de présentation :
 - **Nouvelle version** : une demande à la page des versions de GitHub au démarrage, sans rien envoyer d'autre.
 - Variable d'environnement `VRAC_STEAM` pour imposer le dossier de Steam (installation hors norme, essais), et `VRAC_API` pour remplacer l'adresse de l'API Steam (essais).
 
+## Code signing policy (signature du programme)
+
+`Vrac.exe` n'est pas encore signé. Une demande est en préparation auprès de SignPath Foundation, qui signe gratuitement les projets open source. Qui signe, quoi et comment le vérifier : [Code signing policy](CODE_SIGNING_POLICY.md). Ce que Vrac envoie sur internet, et comment le couper : [confidentialité / privacy policy](PRIVACY.md).
+
 ## Compiler
 
 Le fichier `.github/workflows/compiler.yml` compile pour les trois systèmes, lance les tests, ouvre l'application sur un écran virtuel avec un faux Steam et fabrique les archives. Sous Windows, il fait aussi une visite guidée de l'appli (`ci/capture_windows.ps1`, OpenGL logiciel de Mesa), en garde des captures et une vidéo, et vérifie qu'une clé laissée dans `state.json` passe dans le Gestionnaire d'identification.
@@ -111,8 +115,12 @@ cargo test --release -- --ignored --nocapture   # essai sur le vrai PC : dépend
 - GOG, EA, Ubisoft Connect : détection écrite d'après leur documentation et essayée avec de fausses entrées du registre, jamais avec de vrais jeux. Même chose pour Battle.net et Amazon Games (fausses entrées), et pour la manette et son plein écran : jamais essayés avec une vraie manette. Xbox : détection et pochette vérifiées avec un vrai jeu, Minecraft for Windows.
 - Temps de jeu hors Steam : seulement les parties lancées depuis Vrac, à une vingtaine de secondes près. Un jeu ajouté par un raccourci Internet (.url) n'est pas compté.
 
+## Licence
+
+[MIT](LICENSE) : tu peux utiliser, modifier et redistribuer le code, en gardant le nom de l'auteur et le texte de la licence. La police Schibsted Grotesk garde la sienne ([SIL OFL](assets/fonts/SchibstedGrotesk-OFL.txt)).
+
 ## À propos
 
 Application **codée avec l'IA** (Claude) : je ne programme pas en Rust. Le besoin, les couleurs, le choix de la maquette et les essais sur ma propre bibliothèque sont de moi. Voir [Pierre Dunand-Chatellet](https://dunandchatellet.fr/).
 
-Les pochettes appartiennent à leurs éditeurs ; Steam et Epic Games sont des marques de leurs propriétaires. Aucune licence n'est donnée pour l'instant.
+Les pochettes appartiennent à leurs éditeurs ; Steam et Epic Games sont des marques de leurs propriétaires.
