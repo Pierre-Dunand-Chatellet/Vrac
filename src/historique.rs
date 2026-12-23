@@ -15,6 +15,17 @@ pub(crate) struct Etape {
 /// De la plus récente à la plus ancienne. À compléter à chaque version : un test vérifie que la première est la bonne.
 pub(crate) const HISTORIQUE: &[Etape] = &[
     Etape {
+        version: "2.4.1",
+        nom: None,
+        date: "décembre 2026",
+        blocs: &[
+            ("Petites retouches", &[
+                "L'icône des Réglages est redessinée.",
+                "W:Le plein écran manette n'est proposé que si une manette est branchée.",
+            ]),
+        ],
+    },
+    Etape {
         version: "2.3.4",
         nom: None,
         date: "décembre 2026",
