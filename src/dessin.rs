@@ -387,7 +387,7 @@ pub(crate) fn edge_dir(p: egui::Pos2, r: egui::Rect) -> Option<(egui::ResizeDire
 pub(crate) fn window_buttons(ui: &mut egui::Ui, maximized: bool) {
     let ctx = ui.ctx().clone();
     ui.spacing_mut().item_spacing.x = 0.0;
-    for (k, tip) in [(2, "Fermer"), (1, if maximized { "Restaurer" } else { "Agrandir" }), (0, "Réduire")] {
+    for (k, tip) in [(2, ln("Fermer", "Close")), (1, if maximized { ln("Restaurer", "Restore") } else { ln("Agrandir", "Maximise") }), (0, ln("Réduire", "Minimise"))] {
         let (r, resp) = ui.allocate_exact_size(Vec2::splat(40.0), Sense::click());
         resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, tip));
         let h = fade(&ctx, resp.id.with("survol"), resp.hovered(), 0.1);
@@ -498,7 +498,8 @@ pub(crate) fn placeholder(name: &str) -> Color32 {
 }
 
 pub(crate) fn fmt_go(size: u64) -> String {
-    format!("{:.1} Go", size as f64 / 1e9).replace('.', ",")
+    let go = size as f64 / 1e9;
+    if anglais() { format!("{go:.1} GB") } else { format!("{go:.1} Go").replace('.', ",") }
 }
 
 pub(crate) fn cap(s: &str) -> String {

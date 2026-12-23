@@ -117,26 +117,26 @@ fn sources() -> (String, String) {
 
 fn installe(version: &str, exe: &Path, dossier: &Path, recu: impl Fn(f32)) -> Result<(), String> {
     let droits = voisin(exe, ".nouveau");
-    fs::write(&droits, b"").map_err(|_| "Vrac n'a pas le droit d'écrire dans son dossier.".to_string())?;
+    fs::write(&droits, b"").map_err(|_| ln("Vrac n'a pas le droit d'écrire dans son dossier.", "Vrac isn't allowed to write to its own folder.").to_string())?;
     let _ = fs::remove_file(&droits);
     let _ = fs::remove_dir_all(dossier);
     fs::create_dir_all(dossier).map_err(|e| e.to_string())?;
 
     let (api, depot) = sources();
-    let v: serde_json::Value = curl_get(&format!("{api}v{version}")).ok().and_then(|t| serde_json::from_str(&t).ok()).ok_or("GitHub ne répond pas.")?;
-    let f = fichier(&v, ARCHIVE, &depot).ok_or("Pas encore prête pour ton système.")?;
+    let v: serde_json::Value = curl_get(&format!("{api}v{version}")).ok().and_then(|t| serde_json::from_str(&t).ok()).ok_or(ln("GitHub ne répond pas.", "GitHub isn't responding."))?;
+    let f = fichier(&v, ARCHIVE, &depot).ok_or(ln("Pas encore prête pour ton système.", "Not ready for your system yet."))?;
     let archive = dossier.join(ARCHIVE);
     let https = if depot.starts_with("https:") { "=https" } else { "=http" };
     let max = f.taille.to_string();
     let mut c = plat::quiet(Command::new(plat::curl()).args(["-s", "-f", "-L", "--proto", https, "--proto-redir", https, "-m", "600", "--max-filesize", &max, "-o"]).arg(&archive).arg(&f.url))
         .stdin(Stdio::null())
         .spawn()
-        .map_err(|_| "curl introuvable.")?;
+        .map_err(|_| ln("curl introuvable.", "curl not found."))?;
     if !attend(&mut c, 620, || recu(fs::metadata(&archive).map_or(0.0, |m| m.len() as f32 / f.taille as f32).min(1.0))) {
-        return Err("Le téléchargement s'est arrêté.".into());
+        return Err(ln("Le téléchargement s'est arrêté.", "The download stopped.").into());
     }
     if empreinte(&archive).ok() != Some(f.sha256) {
-        return Err("Le fichier reçu est abîmé.".into());
+        return Err(ln("Le fichier reçu est abîmé.", "The downloaded file is damaged.").into());
     }
 
     // Windows 10 et 11 ont leur propre tar, qui ouvre aussi les .zip.
@@ -144,17 +144,17 @@ fn installe(version: &str, exe: &Path, dossier: &Path, recu: impl Fn(f32)) -> Re
     let ouvert = plat::quiet(Command::new(tar).arg("-xf").arg(&archive).arg("-C").arg(dossier).arg(PROGRAMME)).stdin(Stdio::null()).stderr(Stdio::null()).status();
     let neuf = dossier.join(PROGRAMME);
     if !ouvert.is_ok_and(|s| s.success()) || !neuf.is_file() {
-        return Err("Le fichier reçu ne s'ouvre pas.".into());
+        return Err(ln("Le fichier reçu ne s'ouvre pas.", "The downloaded file won't open.").into());
     }
     // Il doit démarrer ici, et être bien la version annoncée.
-    let mut c = plat::quiet(Command::new(&neuf).arg("--version")).stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::null()).spawn().map_err(|_| "La nouvelle version ne démarre pas sur ce PC.")?;
+    let mut c = plat::quiet(Command::new(&neuf).arg("--version")).stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::null()).spawn().map_err(|_| ln("La nouvelle version ne démarre pas sur ce PC.", "The new version doesn't start on this PC."))?;
     let bon = attend(&mut c, 15, || {});
     let mut dit = String::new();
     let _ = c.stdout.take().map(|mut s| s.read_to_string(&mut dit));
     if !bon || dit.trim() != version {
-        return Err("La nouvelle version ne démarre pas sur ce PC.".into());
+        return Err(ln("La nouvelle version ne démarre pas sur ce PC.", "The new version doesn't start on this PC.").into());
     }
-    remplace(exe, &neuf).map_err(|_| "Impossible de remplacer l'ancien programme.".to_string())
+    remplace(exe, &neuf).map_err(|_| ln("Impossible de remplacer l'ancien programme.", "The old program couldn't be replaced.").to_string())
 }
 
 fn programme() -> Option<PathBuf> {
@@ -192,7 +192,7 @@ impl App {
                 ctx.request_repaint();
             };
             let dossier = plat::cache_dir().join("maj");
-            let fin = programme().ok_or("Le programme de Vrac est introuvable.".to_string()).and_then(|moi| installe(&v, &moi, &dossier, |r| dit(Avance::Recu(r))));
+            let fin = programme().ok_or(ln("Le programme de Vrac est introuvable.", "Vrac's program file can't be found.").to_string()).and_then(|moi| installe(&v, &moi, &dossier, |r| dit(Avance::Recu(r))));
             let _ = fs::remove_dir_all(&dossier);
             dit(fin.map_or_else(Avance::Ratee, |_| Avance::Installee));
         });
@@ -218,8 +218,8 @@ impl App {
             Avance::Installee => {
                 self.version = None;
                 if m.seule {
-                    let c = Message::new(Image::Signe(signe_fait, EN_JEU), format!("Vrac {} est installée", m.version), "Relance Vrac pour en profiter.");
-                    self.annonce(Message { duree: 15.0, ..c }.bouton("Relancer", Geste::Relancer));
+                    let c = Message::new(Image::Signe(signe_fait, EN_JEU), lf!("Vrac {} est installée", "Vrac {} is installed", m.version), ln("Relance Vrac pour en profiter.", "Restart Vrac to use it."));
+                    self.annonce(Message { duree: 15.0, ..c }.bouton(ln("Relancer", "Restart"), Geste::Relancer));
                 } else {
                     self.relance(ctx);
                 }
@@ -229,8 +229,8 @@ impl App {
                 if m.seule {
                     self.annonce_version(m.version);
                 } else {
-                    let c = Message::new(Image::Signe(signe_alerte, rgb(0xdc2626)), "Mise à jour ratée", e);
-                    self.annonce(Message { duree: 20.0, ..c }.bouton("Voir GitHub", Geste::Page));
+                    let c = Message::new(Image::Signe(signe_alerte, rgb(0xdc2626)), ln("Mise à jour ratée", "Update failed"), e);
+                    self.annonce(Message { duree: 20.0, ..c }.bouton(ln("Voir GitHub", "Open GitHub"), Geste::Page));
                 }
             }
             Avance::Recu(_) => {}
@@ -242,12 +242,12 @@ impl App {
         if programme().is_some_and(|moi| Command::new(moi).arg(RELANCE).spawn().is_ok()) {
             ctx.send_viewport_cmd(egui::ViewportCommand::Close);
         } else {
-            self.rate("Vrac ne s'est pas relancé", "La mise à jour est installée : ferme Vrac et rouvre-le.");
+            self.rate(ln("Vrac ne s'est pas relancé", "Vrac didn't restart"), ln("La mise à jour est installée : ferme Vrac et rouvre-le.", "The update is installed: close Vrac and open it again."));
         }
     }
 }
 
 fn carte_maj(version: &str) -> Message {
-    let m = Message::new(Image::Signe(draw_download_plein, Color32::WHITE), format!("Mise à jour vers la {version}"), "");
+    let m = Message::new(Image::Signe(draw_download_plein, Color32::WHITE), lf!("Mise à jour vers la {version}", "Updating to {version}"), "");
     Message { duree: f64::INFINITY, progres: true, ..m }
 }

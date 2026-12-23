@@ -1,3 +1,5 @@
+English: see the end of this file.
+
 VRAC - un seul endroit pour lancer tes jeux Steam, Epic, GOG, EA, Ubisoft...
 =============================================================================
 
@@ -82,3 +84,18 @@ Astuces
   variable d'environnement VRAC_STEAM=le\dossier\de\Steam.
   Si « bibliothèque illisible » s'affiche : Steam a changé le format de son cache ;
   seuls les jeux installés sont listés, il faut une mise à jour de Vrac.
+
+------------------------------------------------------------------------------
+IN ENGLISH
+
+Vrac shows all your games in one window: type the start of a name, press Enter, the
+game starts. It follows your computer's language (Settings > General to change it).
+
+  1. Unzip the folder wherever you like, then double-click Vrac.exe.
+  2. Windows may say "Windows protected your PC", because the app is not signed yet:
+     choose "More info", then "Run anyway".
+  3. Steam, Epic Games or another store must have been opened at least once.
+
+It reads the stores' files on your computer and sends them nowhere. The network is only
+used for covers, friends' status and updates. Details:
+https://github.com/Pierre-Dunand-Chatellet/Vrac/blob/main/PRIVACY.md

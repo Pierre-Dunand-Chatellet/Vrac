@@ -47,10 +47,10 @@ impl App {
         let mut recents = garde(&|g| g.installed && self.last(g) > 0);
         recents.sort_by_key(|&i| std::cmp::Reverse(self.last(&self.games[i])));
         recents.truncate(15);
-        let mut r = vec![("Récents".to_string(), recents), ("Favoris".to_string(), trie(garde(&|g| self.st.favs.contains(&g.id))))];
+        let mut r = vec![(ln("Récents", "Recent").to_string(), recents), (ln("Favoris", "Favourites").to_string(), trie(garde(&|g| self.st.favs.contains(&g.id))))];
         r.extend(self.st.collections.iter().map(|c| (c.nom.clone(), trie(garde(&|g| c.jeux.contains(&g.id))))));
         r.extend(self.st.plateformes.iter().map(|&n| (nom_plateforme(n).to_string(), trie(garde(&|g| g.installed && g.group() == n)))));
-        r.extend(self.st.plateformes.iter().map(|&n| (format!("{} · à installer", nom_plateforme(n)), trie(garde(&|g| !g.installed && g.group() == n)))));
+        r.extend(self.st.plateformes.iter().map(|&n| (lf!("{} · à installer", "{} · not installed", nom_plateforme(n)), trie(garde(&|g| !g.installed && g.group() == n)))));
         r.retain(|r| !r.1.is_empty());
         r
     }
@@ -81,7 +81,7 @@ impl App {
                 boutons.push(b);
             }
             if rangees.is_empty() {
-                let t = if self.scan_rx.is_some() { "Recherche des jeux…" } else { "Aucun jeu à afficher" };
+                let t = if self.scan_rx.is_some() { ln("Recherche des jeux…", "Looking for games…") } else { ln("Aucun jeu à afficher", "No games to show") };
                 ui.painter().text(full.center(), egui::Align2::CENTER_CENTER, t, FontId::new(40.0 * s, gras()), Color32::WHITE);
             }
             let (mut r, mut k) = self.grand_sel;
@@ -205,20 +205,20 @@ impl App {
     pub(crate) fn infos(&self, g: &Game) -> Vec<String> {
         let mut info: Vec<String> = vec![nom_plateforme(g.group()).trim_end_matches('s').to_string()];
         if g.playtime > 0 {
-            info.push(format!("{} de jeu", fmt_time(g.playtime)));
+            info.push(lf!("{} de jeu", "{} played", fmt_time(g.playtime)));
         }
         if self.last(g) > 0 {
-            info.push(format!("Lancé {}", fmt_ago(self.last(g))));
+            info.push(lf!("Lancé {}", "Played {}", fmt_ago(self.last(g))));
         }
         if !g.installed {
-            info.push("À installer".into());
+            info.push(ln("À installer", "Not installed").into());
         } else if g.update {
-            info.push("Mise à jour en attente".into());
+            info.push(ln("Mise à jour en attente", "Update pending").into());
         } else if self.mis_a_jour(g) {
-            info.push("Mis à jour".into());
+            info.push(ln("Mis à jour", "Updated").into());
         }
         if let Some(j) = self.joueurs.get(&g.id) {
-            info.push(format!("{} y joue{}", j.iter().map(|f| f.name.as_str()).collect::<Vec<_>>().join(", "), if j.len() > 1 { "nt" } else { "" }));
+            info.push(lf!("{} y joue{}", "{} playing{}", j.iter().map(|f| f.name.as_str()).collect::<Vec<_>>().join(", "), if j.len() > 1 { ln("nt", "") } else { "" }));
         }
         info
     }
@@ -261,7 +261,7 @@ impl App {
         }
         let secondes = (now() as i64 + plat::local_offset()).rem_euclid(86_400);
         let en_ligne = self.friends.iter().filter(|f| f.online()).count();
-        let amis = if self.friends_live && en_ligne > 0 { format!("{en_ligne} en ligne   ") } else { String::new() };
+        let amis = if self.friends_live && en_ligne > 0 { lf!("{en_ligne} en ligne   ", "{en_ligne} online   ") } else { String::new() };
         ui.painter().text(egui::pos2(full.max.x - marge, full.min.y + 48.0 * s), egui::Align2::RIGHT_TOP, format!("{amis}{:02}:{:02}", secondes / 3600, secondes / 60 % 60), FontId::new(26.0 * s, gras()), Color32::WHITE);
     }
 
@@ -272,6 +272,7 @@ impl App {
         let mut x = full.min.x + marge;
         let mut appui = None;
         for (lettre, couleur, touche, quoi, b) in AIDES {
+            let (touche, quoi) = (tr(touche), tr(quoi));
             let p = ui.painter();
             let texte = p.layout_no_wrap(quoi.into(), FontId::new(22.0 * s, gras()), Color32::WHITE);
             let (signe, large) = if manette { (p.layout_no_wrap(lettre.into(), FontId::new(20.0 * s, titre()), FOND), 36.0 * s) } else {

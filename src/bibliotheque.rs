@@ -34,7 +34,7 @@ impl App {
     /// Les jeux affichés, rangés : installés d'abord dans chaque plateforme.
     fn sections(&self, idx: &[usize], recherche: bool) -> Vec<Section> {
         if recherche {
-            return vec![Section { numero: RESULTATS, nom: "Résultats".into(), jeux: idx.to_vec() }];
+            return vec![Section { numero: RESULTATS, nom: ln("Résultats", "Results").into(), jeux: idx.to_vec() }];
         }
         let mut liste = idx.to_vec();
         liste.sort_by_key(|&i| !self.games[i].installed);
@@ -45,7 +45,7 @@ impl App {
         let mut v = vec![];
         // Un raccourci en tête : les favoris restent aussi dans leur plateforme.
         if self.filter != Filter::Hidden {
-            v.push(Section { numero: FAVORIS, nom: "Favoris".into(), jeux: jeux(&|g| self.st.favs.contains(&g.id)) });
+            v.push(Section { numero: FAVORIS, nom: ln("Favoris", "Favourites").into(), jeux: jeux(&|g| self.st.favs.contains(&g.id)) });
         }
         if self.filter != Filter::Fav {
             v.extend(self.st.plateformes.iter().map(|&n| Section { numero: n, nom: nom_plateforme(n).into(), jeux: jeux(&|g| g.group() == n) }));
@@ -154,7 +154,7 @@ impl App {
         self.sel_moved = false;
 
         let Some(i) = ici else {
-            let t = if recherche { "Aucun jeu ne porte ce nom" } else { "Aucun jeu à afficher" };
+            let t = if recherche { ln("Aucun jeu ne porte ce nom", "No game has that name") } else { ln("Aucun jeu à afficher", "No games to show") };
             ui.painter().text(droite.center(), egui::Align2::CENTER_CENTER, t, FontId::new(24.0, gras()), Color32::WHITE);
             return (act, 0.0);
         };
@@ -167,7 +167,7 @@ impl App {
             ui.multiply_opacity(a);
             let mut r = None;
             let h = (full.height() * 0.62).clamp(320.0, 580.0);
-            let etiquette = if tirage { "Au hasard" } else { nom_plateforme(self.games[i].group()).trim_end_matches('s') };
+            let etiquette = if tirage { ln("Au hasard", "Random") } else { nom_plateforme(self.games[i].group()).trim_end_matches('s') };
             ui.scope(|ui| r = self.hero(ui, i, h, accent, time, tirage, Some(etiquette)));
             egui::Frame::new().inner_margin(egui::Margin { left: MARGE as i8, right: MARGE as i8, top: 0, bottom: 24 }).show(ui, |ui| {
                 ui.set_clip_rect(ui.clip_rect().intersect(egui::Rect::everything_below(full.min.y + BARRE_H)));
@@ -207,33 +207,33 @@ impl App {
         let ctx = ui.ctx().clone();
         ui.spacing_mut().item_spacing.x = 0.0;
         let teinte = |h| mix(Color32::from_gray(215), Color32::WHITE, h);
-        let (resp, h) = nav_button(ui, None, if self.scan_rx.is_some() { "Recherche des jeux…" } else { "Rescanner les bibliothèques (F5)" });
+        let (resp, h) = nav_button(ui, None, if self.scan_rx.is_some() { ln("Recherche des jeux…", "Looking for games…") } else { ln("Rescanner les bibliothèques (F5)", "Rescan libraries (F5)") });
         *rescan |= resp.clicked();
         match self.spin(&ctx, time) {
             Some(angle) => draw_refresh_turned(&ui.painter().clone().with_clip_rect(resp.rect), resp.rect.center(), teinte(h), angle),
             None => draw_refresh(ui.painter(), resp.rect.center(), teinte(h)),
         }
         if self.candidats.len() > 1 && !recherche {
-            let (resp, h) = nav_button(ui, None, "Au hasard : propose un jeu installé, sans le lancer");
+            let (resp, h) = nav_button(ui, None, ln("Au hasard : propose un jeu installé, sans le lancer", "Random: suggests an installed game without starting it"));
             draw_dice(ui.painter(), resp.rect.center(), teinte(h));
             if resp.clicked() {
                 self.tire_au_sort(&ctx);
             }
         }
-        let (resp, h) = nav_button(ui, None, "Trier et filtrer");
+        let (resp, h) = nav_button(ui, None, ln("Trier et filtrer", "Sort and filter"));
         draw_tri(ui.painter(), resp.rect.center(), teinte(h));
         egui::Popup::menu(&resp).show(|ui| {
             ui.set_min_width(190.0);
-            *dirty |= self.menu_tri_filtre(ui, "Tous les jeux");
+            *dirty |= self.menu_tri_filtre(ui, ln("Tous les jeux", "All games"));
         });
         let nom = match (recherche, &self.collection, self.filter) {
-            (true, ..) => "Résultats",
+            (true, ..) => ln("Résultats", "Results"),
             (_, Some(c), _) => c,
-            (_, _, Filter::All) => "Jeux",
-            (_, _, Filter::Installed) => "Installés",
-            (_, _, Filter::Distant) => "À installer",
-            (_, _, Filter::Fav) => "Favoris",
-            (_, _, Filter::Hidden) => "Masqués",
+            (_, _, Filter::All) => ln("Jeux", "Games"),
+            (_, _, Filter::Installed) => ln("Installés", "Installed"),
+            (_, _, Filter::Distant) => ln("À installer", "Not installed"),
+            (_, _, Filter::Fav) => ln("Favoris", "Favourites"),
+            (_, _, Filter::Hidden) => ln("Masqués", "Hidden"),
         };
         let (p, r) = (ui.painter(), ui.available_rect_before_wrap());
         let nb = p.layout_no_wrap(combien.to_string(), FontId::proportional(14.0), DOUX);
@@ -295,13 +295,13 @@ impl App {
         p.galley(egui::pos2(v.max.x + 10.0, r.center().y - nom.size().y / 2.0), nom, encre);
         let mut dit = vec![g.name.clone()];
         if !g.installed {
-            dit.push("à installer".into());
+            dit.push(ln("à installer", "not installed").into());
         }
         if maj {
-            dit.push(if g.update { "mise à jour en attente".into() } else { "mis à jour".into() });
+            dit.push(if g.update { ln("mise à jour en attente", "update pending").into() } else { ln("mis à jour", "updated").into() });
         }
         if let Some(f) = &ami {
-            dit.push(format!("{} y joue", f.name));
+            dit.push(lf!("{} y joue", "{} is playing", f.name));
         }
         resp.widget_info(|| egui::WidgetInfo::selected(egui::Role::Button, true, choisi, dit.join(", ")));
         let act = self.game_menu(&resp, i);
@@ -318,10 +318,10 @@ impl App {
             let masque = self.st.hidden.contains(&g.id);
             act = self.menu_collections(ui, &g.id);
             let boutons = [
-                (g.dir.is_some(), "Ouvrir le dossier", Act::Folder),
-                (matches!(g.store, Store::Steam | Store::Epic | Store::Gog), "Page du magasin", Act::StorePage),
-                (true, "Changer la pochette…", Act::Cover),
-                (true, if masque { "Réafficher" } else { "Masquer" }, Act::Hide),
+                (g.dir.is_some(), ln("Ouvrir le dossier", "Open folder"), Act::Folder),
+                (matches!(g.store, Store::Steam | Store::Epic | Store::Gog), ln("Page du magasin", "Store page"), Act::StorePage),
+                (true, ln("Changer la pochette…", "Change cover…"), Act::Cover),
+                (true, if masque { ln("Réafficher", "Show again") } else { ln("Masquer", "Hide") }, Act::Hide),
             ];
             for (_, nom, a) in boutons.into_iter().filter(|b| b.0) {
                 if ui.button(nom).clicked() {
@@ -340,7 +340,7 @@ impl App {
         }
         v.sort_by_key(|&i| std::cmp::Reverse(self.last(&self.games[i])));
         ui.add_space(22.0);
-        section_title(ui, "Joués récemment", None);
+        section_title(ui, ln("Joués récemment", "Recently played"), None);
         ui.add_space(4.0);
         let (gap, place) = (14.0, ui.available_width());
         let n = ((place + gap) / (128.0 + gap)).floor().max(2.0);
@@ -351,7 +351,7 @@ impl App {
             for &i in v.iter().take(n as usize) {
                 let (r, resp) = ui.allocate_exact_size(Vec2::new(w, w * 1.5 + 30.0), Sense::click());
                 let nom = self.games[i].name.clone();
-                resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, format!("Voir {nom}")));
+                resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, lf!("Voir {nom}", "View {nom}")));
                 let v = egui::Rect::from_min_size(r.min, Vec2::new(w, w * 1.5));
                 let h = fade(ui.ctx(), resp.id.with("survol"), resp.hovered(), 0.12);
                 match self.cover(time, i) {
@@ -384,7 +384,7 @@ impl App {
 /// Le nom d'une plateforme, avec sa flèche. Vrai si on la plie ou la déplie.
 fn titre_section(ui: &mut egui::Ui, s: &Section, ouverte: bool) -> bool {
     let (r, resp) = ui.allocate_exact_size(Vec2::new(ui.available_width() - 8.0, 34.0), Sense::click());
-    resp.widget_info(|| egui::WidgetInfo::selected(egui::Role::Button, true, ouverte, format!("{}, {} jeux", s.nom, s.jeux.len())));
+    resp.widget_info(|| egui::WidgetInfo::selected(egui::Role::Button, true, ouverte, lf!("{}, {} jeux", "{}, {} games", s.nom, s.jeux.len())));
     let h = fade(ui.ctx(), resp.id.with("survol"), resp.hovered(), 0.1);
     let p = ui.painter();
     if h > 0.0 {

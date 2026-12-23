@@ -15,6 +15,17 @@ pub(crate) struct Etape {
 /// De la plus récente à la plus ancienne. À compléter à chaque version : un test vérifie que la première est la bonne.
 pub(crate) const HISTORIQUE: &[Etape] = &[
     Etape {
+        version: "2.5.0",
+        nom: None,
+        date: "décembre 2026",
+        blocs: &[
+            ("Vrac en anglais", &[
+                "Vrac s'affiche en français ou en anglais, selon la langue de ton ordinateur.",
+                "Réglages > Général : tu peux choisir l'autre langue. Le changement est immédiat.",
+            ]),
+        ],
+    },
+    Etape {
         version: "2.4.1",
         nom: None,
         date: "décembre 2026",
@@ -185,27 +196,27 @@ fn court(v: &str) -> &str {
 fn etape(ui: &mut egui::Ui, e: &Etape, avec_version: bool, accent: Color32) {
     if avec_version {
         ui.horizontal(|ui| {
-            let titre = e.nom.map_or_else(|| format!("Vrac {}", court(e.version)), |n| format!("Mise à jour {n}"));
+            let titre = e.nom.map_or_else(|| format!("Vrac {}", court(e.version)), |n| lf!("Mise à jour {n}", "Update {n}"));
             ui.label(RichText::new(titre).font(FontId::new(17.0, gras())).color(Color32::WHITE));
-            let detail = if e.nom.is_some() { format!("Vrac {}, {}", court(e.version), e.date) } else { e.date.to_string() };
+            let detail = if e.nom.is_some() { format!("Vrac {}, {}", court(e.version), tr(e.date)) } else { tr(e.date).to_string() };
             ui.label(RichText::new(detail).color(DOUX));
         });
         ui.add_space(2.0);
     }
     for (titre, lignes) in e.blocs {
-        let lignes: Vec<&str> = lignes.iter().filter_map(|t| pour_ici(t, cfg!(windows))).collect();
+        let lignes: Vec<&'static str> = lignes.iter().filter_map(|t| pour_ici(t, cfg!(windows))).collect();
         if lignes.is_empty() {
             continue;
         }
         if !titre.is_empty() {
             ui.add_space(6.0);
-            ui.label(RichText::new(*titre).font(FontId::new(15.0, gras())).color(Color32::WHITE));
+            ui.label(RichText::new(tr(titre)).font(FontId::new(15.0, gras())).color(Color32::WHITE));
         }
         for t in lignes {
             ui.horizontal_top(|ui| {
                 let (r, _) = ui.allocate_exact_size(Vec2::new(10.0, 18.0), Sense::hover());
                 ui.painter().circle_filled(r.center(), 2.5, accent);
-                ui.add(egui::Label::new(RichText::new(t).size(14.0).color(Color32::from_gray(215))).wrap());
+                ui.add(egui::Label::new(RichText::new(tr(t)).size(14.0).color(Color32::from_gray(215))).wrap());
             });
         }
     }
@@ -227,8 +238,8 @@ impl App {
         let r = egui::Modal::new(egui::Id::unique("journal")).frame(cadre).show(ctx, |ui| {
             ui.set_width(540.0);
             let (titre, sous) = match j {
-                Journal::Neuf(_) => (format!("Quoi de neuf dans la mise à jour {}", HISTORIQUE[0].nom.unwrap_or(court(HISTORIQUE[0].version))), "Vrac a été mis à jour. Tes réglages et tes favoris n'ont pas bougé."),
-                Journal::Tout => ("Historique des mises à jour".to_string(), "Tout ce qui a changé depuis la première version."),
+                Journal::Neuf(_) => (lf!("Quoi de neuf dans la mise à jour {}", "What's new in update {}", HISTORIQUE[0].nom.unwrap_or(court(HISTORIQUE[0].version))), ln("Vrac a été mis à jour. Tes réglages et tes favoris n'ont pas bougé.", "Vrac has been updated. Your settings and favourites are unchanged.")),
+                Journal::Tout => (ln("Historique des mises à jour", "Update history").to_string(), ln("Tout ce qui a changé depuis la première version.", "Everything that changed since the first version.")),
             };
             ui.label(RichText::new(titre).font(FontId::new(24.0, gras())).color(Color32::WHITE));
             ui.label(RichText::new(sous).size(14.0).color(DOUX));
@@ -245,12 +256,12 @@ impl App {
             });
             ui.add_space(8.0);
             ui.horizontal(|ui| {
-                let t = if j == Journal::Tout { "Fermer" } else { "C'est parti" };
+                let t = if j == Journal::Tout { ln("Fermer", "Close") } else { ln("C'est parti", "Let's go") };
                 let b = egui::Button::new(RichText::new(t).font(FontId::new(15.0, gras())).color(FOND)).fill(Color32::WHITE).corner_radius(19.0).min_size(Vec2::new(130.0, 38.0));
                 ferme |= ui.add(b).clicked();
                 if j != Journal::Tout {
                     ui.add_space(8.0);
-                    if ui.link(RichText::new("Voir tout l'historique").size(14.0)).clicked() {
+                    if ui.link(RichText::new(ln("Voir tout l'historique", "See the full history")).size(14.0)).clicked() {
                         self.journal = Some(Journal::Tout);
                     }
                 }

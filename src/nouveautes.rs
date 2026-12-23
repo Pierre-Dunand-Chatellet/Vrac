@@ -46,9 +46,9 @@ pub(crate) fn enumere(noms: &[String]) -> String {
     match noms {
         [] => String::new(),
         [a] => a.clone(),
-        [a, b] => format!("{a} et {b}"),
-        [a, b, c] => format!("{a}, {b} et {c}"),
-        [a, b, r @ ..] => format!("{a}, {b} et {} autres", r.len()),
+        [a, b] => lf!("{a} et {b}", "{a} and {b}"),
+        [a, b, c] => lf!("{a}, {b} et {c}", "{a}, {b} and {c}"),
+        [a, b, r @ ..] => lf!("{a}, {b} et {} autres", "{a}, {b} and {} others", r.len()),
     }
 }
 

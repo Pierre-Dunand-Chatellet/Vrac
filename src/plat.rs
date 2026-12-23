@@ -3,6 +3,7 @@ use std::{
     process::Command,
 };
 
+use crate::langue::ln;
 #[cfg(windows)]
 use std::os::windows::process::CommandExt;
 
@@ -13,6 +14,29 @@ pub const OS: &str = if cfg!(windows) {
 } else {
     "Linux"
 };
+
+/// Le code de la langue du système : « fr-FR », « en_US.UTF-8 »… Vide si on ne sait pas.
+pub fn langue() -> String {
+    #[cfg(windows)]
+    {
+        #[link(name = "kernel32")]
+        extern "system" {
+            fn GetUserDefaultUILanguage() -> u16;
+        }
+        // Les dix premiers bits sont la langue, le reste le pays : 0x0c, le français.
+        if unsafe { GetUserDefaultUILanguage() } & 0x3ff == 0x0c { "fr" } else { "en" }.to_string()
+    }
+    #[cfg(target_os = "macos")]
+    {
+        // « ( "fr-FR", "en-US" ) » : la première est celle de l'interface.
+        let lu = Command::new("defaults").args(["read", "-g", "AppleLanguages"]).output();
+        lu.ok().and_then(|o| String::from_utf8_lossy(&o.stdout).split('"').nth(1).map(str::to_string)).unwrap_or_default()
+    }
+    #[cfg(all(unix, not(target_os = "macos")))]
+    {
+        ["LC_ALL", "LC_MESSAGES", "LANG"].iter().find_map(|v| std::env::var(v).ok().filter(|t| !t.is_empty())).unwrap_or_default()
+    }
+}
 
 pub const REGLAGE_ANIMATIONS: &str = if cfg!(windows) {
     "Paramètres > Accessibilité > Effets visuels > Effets d'animation"
@@ -413,7 +437,7 @@ pub fn verrou(nom: &str) -> Option<isize> {
 pub fn verrou(nom: &str) -> Option<Option<std::fs::File>> {
     use std::os::fd::AsRawFd;
     let _ = std::fs::create_dir_all(config_dir());
-    let nom = if nom.is_empty() { "ouvert" } else { nom };
+    let nom = if nom.is_empty() { ln("ouvert", "open") } else { nom };
     let Ok(f) = std::fs::File::create(config_dir().join(format!("{nom}.lock"))) else { return Some(None) };
     let pris = unsafe { libc::flock(f.as_raw_fd(), libc::LOCK_EX | libc::LOCK_NB) } != 0;
     (!pris).then_some(Some(f))
@@ -453,7 +477,7 @@ pub fn seule_instance() -> Option<Option<std::fs::File>> {
 pub fn choose_file(images: bool) -> Result<Option<String>, String> {
     #[cfg(windows)]
     {
-        let filtre = if images { "Images|*.jpg;*.jpeg;*.png" } else { "Jeux et raccourcis|*.exe;*.lnk;*.url" };
+        let filtre = if images { "Images|*.jpg;*.jpeg;*.png" } else { ln("Jeux et raccourcis|*.exe;*.lnk;*.url", "Games and shortcuts|*.exe;*.lnk;*.url") };
         let script = format!(
             "Add-Type -AssemblyName System.Windows.Forms; [Console]::OutputEncoding=[Text.Encoding]::UTF8; \
              $f=New-Object Windows.Forms.Form -Property @{{TopMost=$true}}; $d=New-Object Windows.Forms.OpenFileDialog; \
@@ -465,9 +489,9 @@ pub fn choose_file(images: bool) -> Result<Option<String>, String> {
     #[cfg(target_os = "macos")]
     {
         let script = if images {
-            "POSIX path of (choose file of type {\"public.image\"} with prompt \"Choisis une image\")"
+            ln("POSIX path of (choose file of type {\"public.image\"} with prompt \"Choisis une image\")", "POSIX path of (choose file of type {\"public.image\"} with prompt \"Choose an image\")")
         } else {
-            "POSIX path of (choose file with prompt \"Choisis une application ou un programme\")"
+            ln("POSIX path of (choose file with prompt \"Choisis une application ou un programme\")", "POSIX path of (choose file with prompt \"Choose an app or a program\")")
         };
         let out = Command::new("osascript").args(["-e", script]).output().map_err(|e| e.to_string())?;
         Ok(texte(&out.stdout))
@@ -475,7 +499,7 @@ pub fn choose_file(images: bool) -> Result<Option<String>, String> {
     #[cfg(all(unix, not(target_os = "macos")))]
     {
         let essais: [(&str, Vec<&str>); 2] = [
-            ("zenity", if images { vec!["--file-selection", "--title=Choisis une image", "--file-filter=Images | *.jpg *.jpeg *.png"] } else { vec!["--file-selection", "--title=Choisis un programme"] }),
+            ("zenity", if images { vec!["--file-selection", ln("--title=Choisis une image", "--title=Choose an image"), "--file-filter=Images | *.jpg *.jpeg *.png"] } else { vec!["--file-selection", ln("--title=Choisis un programme", "--title=Choose a program")] }),
             ("kdialog", if images { vec!["--getopenfilename", ".", "*.jpg *.jpeg *.png|Images"] } else { vec!["--getopenfilename", "."] }),
         ];
         for (prog, args) in essais {
@@ -483,7 +507,7 @@ pub fn choose_file(images: bool) -> Result<Option<String>, String> {
                 return Ok(texte(&out.stdout));
             }
         }
-        Err("Pour choisir un fichier, installe zenity ou kdialog.".to_string())
+        Err(ln("Pour choisir un fichier, installe zenity ou kdialog.", "To choose a file, install zenity or kdialog.").to_string())
     }
 }
 

@@ -1,3 +1,5 @@
+English: see the end of this file.
+
 VRAC pour Linux - tous tes jeux Steam dans une seule fenêtre
 ==============================================================
 
@@ -60,3 +62,18 @@ Astuces
 Limites
   Cette version Linux a été compilée et essayée sur un Linux virtuel (écran virtuel, faux
   dossier Steam). Je ne l'ai pas essayée avec un vrai Steam sous Linux.
+
+------------------------------------------------------------------------------
+IN ENGLISH
+
+Vrac shows all your games in one window: type the start of a name, press Enter, the
+game starts. It follows your computer's language (Settings > General to change it).
+
+  1. Extract the archive wherever you like, then run "Vrac" (or ./Vrac in a terminal).
+  2. To add it to your applications menu: ./installer.sh
+  3. Steam must have been opened at least once. If it is in an unusual folder:
+     VRAC_STEAM=/your/steam/folder ./Vrac
+
+It reads the stores' files on your computer and sends them nowhere. The network is only
+used for covers, friends' status and updates. Details:
+https://github.com/Pierre-Dunand-Chatellet/Vrac/blob/main/PRIVACY.md

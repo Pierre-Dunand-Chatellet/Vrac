@@ -1,6 +1,18 @@
 # Quoi de neuf / What’s new
 
-*Le même texte que dans l’appli (Réglages > Général). In French, as shown in the app; the downloads are on the [releases page](https://github.com/Pierre-Dunand-Chatellet/Vrac/releases).*
+*Le même texte que dans l’appli (Réglages > Général). English first for the latest version, French for the older ones; the app shows all of them in both languages. The downloads are on the [releases page](https://github.com/Pierre-Dunand-Chatellet/Vrac/releases).*
+
+## 2.5.0, 2026-12-23
+
+**Vrac in English**
+
+- Vrac now speaks English or French, depending on your computer's language.
+- Settings > General: you can pick the other language. It changes straight away.
+
+**Vrac en anglais**
+
+- Vrac s'affiche en français ou en anglais, selon la langue de ton ordinateur.
+- Réglages > Général : tu peux choisir l'autre langue. Le changement est immédiat.
 
 ## 2.4.1, 2026-12-23
 

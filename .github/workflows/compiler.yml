@@ -32,7 +32,7 @@ jobs:
           reg add "HKCU\Software\Valve\Steam" /v SteamPath /t REG_SZ /d $racine /f
           $conf = Join-Path $env:APPDATA "Vrac"
           New-Item -ItemType Directory -Force $conf | Out-Null
-          '{"version_vue":"99.0.0","page":0,"tab":3,"win":[1000,680],"custom":[["Bloc-notes","C:\\Windows\\notepad.exe"]]}' | Set-Content -Encoding utf8NoBOM (Join-Path $conf "state.json")
+          '{"version_vue":"99.0.0","langue":0,"page":0,"tab":3,"win":[1000,680],"custom":[["Bloc-notes","C:\\Windows\\notepad.exe"]]}' | Set-Content -Encoding utf8NoBOM (Join-Path $conf "state.json")
           gh release download --repo pal1000/mesa-dist-win --pattern "mesa3d-*-release-msvc.7z" --dir $env:RUNNER_TEMP
           $archive = Get-ChildItem $env:RUNNER_TEMP -Filter "mesa3d-*-release-msvc.7z" | Select-Object -First 1
           Write-Host "OpenGL logiciel : $($archive.Name)"
@@ -209,7 +209,7 @@ jobs:
           "$RUNNER_TEMP/venv/bin/python" ci/faux_steam.py "$HOME/Library/Application Support/Steam" "$HOME/Library/Caches/Vrac/covers"
           sh ci/capture_macos.sh macos-steam.png
           mkdir -p "$HOME/Library/Application Support/Vrac"
-          echo '{"version_vue":"99.0.0","page":1}' > "$HOME/Library/Application Support/Vrac/state.json"
+          echo '{"version_vue":"99.0.0","langue":0,"page":1}' > "$HOME/Library/Application Support/Vrac/state.json"
           sh ci/capture_macos.sh macos-profil.png
           cat "$RUNNER_TEMP/vrac.log" || true
           ls -la "$HOME/Library/Application Support/Vrac" "$HOME/Library/Caches/Vrac" || true
@@ -218,7 +218,7 @@ jobs:
         continue-on-error: true
         run: |
           export HOME="$RUNNER_TEMP/maison"
-          echo '{"version_vue":"99.0.0","page":0,"tab":3,"win":[1000,680],"custom":[["Calculette","/System/Applications/Calculator.app"]]}' > "$HOME/Library/Application Support/Vrac/state.json"
+          echo '{"version_vue":"99.0.0","langue":0,"page":0,"tab":3,"win":[1000,680],"custom":[["Calculette","/System/Applications/Calculator.app"]]}' > "$HOME/Library/Application Support/Vrac/state.json"
           # Le Mac de GitHub a « Réduire les animations » : on le coupe le temps de la visite,
           # pour filmer le mode Douces (l'appli suit le réglage du système).
           avant=$(defaults read com.apple.universalaccess reduceMotion 2>/dev/null || echo absent)

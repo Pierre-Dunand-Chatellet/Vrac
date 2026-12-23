@@ -39,7 +39,7 @@ pub(crate) const NB_ONGLETS: usize = 10;
 pub(crate) const PLATEFORMES: [(usize, &str); 9] = [(0, "Steam"), (1, "Epic"), (4, "GOG"), (5, "EA"), (6, "Ubisoft"), (7, "Battle.net"), (8, "Xbox"), (9, "Amazon"), (2, "Autres")];
 
 pub(crate) fn nom_plateforme(n: usize) -> &'static str {
-    PLATEFORMES.iter().find(|p| p.0 == n).map_or("Tout", |p| p.1)
+    PLATEFORMES.iter().find(|p| p.0 == n).map_or(ln("Tout", "All"), |p| tr(p.1))
 }
 
 /// L'ordre choisi, sans doublon ni numéro inconnu, complété par les plateformes qui manquent.
@@ -101,7 +101,7 @@ pub(crate) fn now() -> u64 {
 pub(crate) fn fmt_time(min: u32) -> String {
     match min {
         0..=59 => format!("{min} min"),
-        60..=599 => format!("{},{} h", min / 60, min % 60 / 6),
+        60..=599 => lf!("{},{} h", "{}.{} h", min / 60, min % 60 / 6),
         _ => format!("{} h", (min + 30) / 60),
     }
 }
@@ -111,11 +111,11 @@ pub(crate) fn days_between(now: u64, t: u64, offset: i64) -> u64 {
 }
 pub(crate) fn fmt_ago(t: u64) -> String {
     match days_between(now(), t, plat::local_offset()) {
-        0 => "aujourd'hui".into(),
-        1 => "hier".into(),
-        d @ 2..=59 => format!("il y a {d} jours"),
-        d @ 60..=729 => format!("il y a {} mois", d / 30),
-        d => format!("il y a {} ans", d / 365),
+        0 => ln("aujourd'hui", "today").into(),
+        1 => ln("hier", "yesterday").into(),
+        d @ 2..=59 => lf!("il y a {d} jours", "{d} days ago"),
+        d @ 60..=729 => lf!("il y a {} mois", "{} months ago", d / 30),
+        d => lf!("il y a {} ans", "{} years ago", d / 365),
     }
 }
 
@@ -231,6 +231,8 @@ pub(crate) struct State {
     /// Ouvrir Vrac directement en plein écran manette.
     pub(crate) grand_au_demarrage: bool,
     pub(crate) maj_annonce: bool,
+    /// `None` : la langue du système. 0 : français, 1 : anglais.
+    pub(crate) langue: Option<usize>,
     /// Dernière version de Vrac dont les nouveautés ont été vues.
     pub(crate) version_vue: String,
     /// Version de chaque jeu au dernier passage, jeux mis à jour depuis (et quand), mises à jour en attente déjà dites.
@@ -240,7 +242,7 @@ pub(crate) struct State {
 }
 impl Default for State {
     fn default() -> Self {
-        State { favs: HashSet::new(), last: HashMap::new(), accent: 0, couleur: None, card_w: 170.0, disposition: 0, plis: HashSet::new(), page: 0, tab: 0, sort: 2, hidden: HashSet::new(), on_launch: 0, win: None, maximized: false, custom: vec![], api_key: String::new(), motion: Some(0), effects: true, transparence: 0.5, plateformes: ordre_plateformes(&[]), plateformes_cachees: HashSet::new(), melange: false, amis_epingles: HashSet::new(), amis_statut: true, amis_annonce: true, amis_windows: true, nouvelle_version: true, maj_auto: false, version_ignoree: String::new(), collections: vec![], compter: true, grand_au_demarrage: false, maj_annonce: true, version_vue: String::new(), versions: HashMap::new(), maj: HashMap::new(), maj_attente: HashSet::new() }
+        State { favs: HashSet::new(), last: HashMap::new(), accent: 0, couleur: None, card_w: 170.0, disposition: 0, plis: HashSet::new(), page: 0, tab: 0, sort: 2, hidden: HashSet::new(), on_launch: 0, win: None, maximized: false, custom: vec![], api_key: String::new(), motion: Some(0), effects: true, transparence: 0.5, plateformes: ordre_plateformes(&[]), plateformes_cachees: HashSet::new(), melange: false, amis_epingles: HashSet::new(), amis_statut: true, amis_annonce: true, amis_windows: true, nouvelle_version: true, maj_auto: false, version_ignoree: String::new(), collections: vec![], compter: true, grand_au_demarrage: false, maj_annonce: true, langue: None, version_vue: String::new(), versions: HashMap::new(), maj: HashMap::new(), maj_attente: HashSet::new() }
     }
 }
 pub(crate) fn state_path() -> PathBuf {

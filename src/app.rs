@@ -353,7 +353,7 @@ impl App {
     fn avis(&self, ui: &mut egui::Ui, accent: Color32) {
         if LIBRARY_UNREADABLE.load(Relaxed) && self.games.iter().any(|g| g.store == Store::Steam) {
             egui::Frame::new().fill(SURFACE).stroke(egui::Stroke::new(1.0, accent)).corner_radius(10.0).inner_margin(12.0).show(ui, |ui| {
-                ui.label(RichText::new("La bibliothèque complète de Steam n'a pas pu être lue : seuls les jeux installés sont affichés. Lance Steam, attends qu'il soit prêt, puis appuie sur F5.\nSi ça continue, Steam a changé le format de ses fichiers : il faut une nouvelle version de Vrac.").color(Color32::WHITE));
+                ui.label(RichText::new(ln("La bibliothèque complète de Steam n'a pas pu être lue : seuls les jeux installés sont affichés. Lance Steam, attends qu'il soit prêt, puis appuie sur F5.\nSi ça continue, Steam a changé le format de ses fichiers : il faut une nouvelle version de Vrac.", "Your full Steam library couldn't be read: only installed games are shown. Start Steam, wait until it's ready, then press F5.\nIf it keeps happening, Steam has changed its file format and Vrac needs a new version.")).color(Color32::WHITE));
             });
         }
     }
@@ -380,7 +380,7 @@ impl App {
     pub(crate) fn tire_au_sort(&mut self, ctx: &egui::Context) {
         let choix: Vec<&String> = self.candidats.iter().filter(|c| Some(*c) != self.hasard.as_ref()).collect();
         if choix.is_empty() {
-            self.rate("Rien à tirer au sort", "Aucun autre jeu installé dans cette liste.");
+            self.rate(ln("Rien à tirer au sort", "Nothing to pick from"), ln("Aucun autre jeu installé dans cette liste.", "No other installed game in this list."));
             return;
         }
         let graine = SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_nanos() as u64);
@@ -466,7 +466,7 @@ impl App {
             Act::Ranger(k) => {
                 if let Some(c) = self.st.collections.get_mut(k) {
                     let ajoute = !c.jeux.remove(&g.id);
-                    let t = format!("{} « {} »", if ajoute { "Ajouté à" } else { "Retiré de" }, c.nom);
+                    let t = lf!("{} « {} »", "{} “{}”", if ajoute { ln("Ajouté à", "Added to") } else { ln("Retiré de", "Removed from") }, c.nom);
                     if ajoute {
                         c.jeux.insert(g.id.clone());
                     }
@@ -475,7 +475,7 @@ impl App {
             }
             Act::Play => {
                 if g.store == Store::Other && !g.launch_url.contains("shell:") && !Path::new(&g.launch_url).exists() {
-                    self.rate(format!("{} introuvable", g.name), "Le programme a été déplacé ou supprimé.");
+                    self.rate(lf!("{} introuvable", "{} not found", g.name), ln("Le programme a été déplacé ou supprimé.", "The program was moved or deleted."));
                     return;
                 }
                 let t = ctx.input(|i| i.time);
@@ -483,7 +483,7 @@ impl App {
                     return;
                 }
                 self.last_play = Some((g.id.clone(), t));
-                self.dit(Some(&g), &g.name, if g.installed { "Lancement…" } else { "Installation demandée" });
+                self.dit(Some(&g), &g.name, if g.installed { ln("Lancement…", "Starting…") } else { ln("Installation demandée", "Install requested") });
                 open_url(if g.installed { &g.launch_url } else { &g.install_url });
                 if g.installed {
                     if self.st.compter {
@@ -506,13 +506,13 @@ impl App {
             Act::Hide => {
                 if !self.st.hidden.remove(&g.id) {
                     self.st.hidden.insert(g.id.clone());
-                    let m = Message::new(Image::Jeu(g.id.clone()), &g.name, "N'apparaît plus dans Vrac");
-                    self.annonce(Message { reponse: true, ..m }.bouton("Annuler", Geste::Jeu(g.id, Act::Hide)));
+                    let m = Message::new(Image::Jeu(g.id.clone()), &g.name, ln("N'apparaît plus dans Vrac", "No longer shown in Vrac"));
+                    self.annonce(Message { reponse: true, ..m }.bouton(ln("Annuler", "Cancel"), Geste::Jeu(g.id, Act::Hide)));
                 }
             }
             Act::Folder => match g.dir.as_deref().map(backslashes).filter(|d| d.is_dir()) {
                 Some(d) => plat::open(&d.to_string_lossy()),
-                None => self.rate("Dossier introuvable", format!("Le dossier de {} n'est plus à sa place.", g.name)),
+                None => self.rate(ln("Dossier introuvable", "Folder not found"), lf!("Le dossier de {} n'est plus à sa place.", "The folder for {} is no longer there.", g.name)),
             },
             Act::StorePage => match g.store {
                 Store::Steam => open_url(&format!("steam://store/{steam_id}")),
@@ -545,24 +545,24 @@ impl App {
                     ui.close();
                 }
             };
-            item(ui, if g.installed { "Lancer" } else { "Installer" }, Act::Play);
-            item(ui, if fav { "Retirer des favoris" } else { "Ajouter aux favoris" }, Act::Fav);
+            item(ui, if g.installed { ln("Lancer", "Play") } else { ln("Installer", "Install") }, Act::Play);
+            item(ui, if fav { ln("Retirer des favoris", "Remove from favourites") } else { ln("Ajouter aux favoris", "Add to favourites") }, Act::Fav);
             let rangement = self.menu_collections(ui, &g.id);
             ui.separator();
             if g.dir.is_some() {
-                item(ui, "Ouvrir le dossier du jeu", Act::Folder);
+                item(ui, ln("Ouvrir le dossier du jeu", "Open game folder"), Act::Folder);
             }
             if matches!(g.store, Store::Steam | Store::Epic | Store::Gog) {
-                item(ui, "Page du magasin", Act::StorePage);
+                item(ui, ln("Page du magasin", "Store page"), Act::StorePage);
             }
-            item(ui, "Changer la pochette…", Act::Cover);
+            item(ui, ln("Changer la pochette…", "Change cover…"), Act::Cover);
             if has_custom {
-                item(ui, "Remettre la pochette d'origine", Act::CoverReset);
+                item(ui, ln("Remettre la pochette d'origine", "Restore original cover"), Act::CoverReset);
             }
             ui.separator();
-            item(ui, if hidden { "Réafficher" } else { "Masquer ce jeu" }, Act::Hide);
+            item(ui, if hidden { ln("Réafficher", "Show again") } else { ln("Masquer ce jeu", "Hide this game") }, Act::Hide);
             if g.installed && g.store == Store::Steam {
-                item(ui, "Désinstaller…", Act::Uninstall);
+                item(ui, ln("Désinstaller…", "Uninstall…"), Act::Uninstall);
             }
             act = rangement.or(act);
         });
@@ -721,10 +721,10 @@ impl eframe::App for App {
                     if fs::copy(&path, &dst).is_ok() {
                         self.forget_game(&id);
                     } else {
-                        self.rate("Pochette non changée", "Impossible de copier cette image.");
+                        self.rate(ln("Pochette non changée", "Cover not changed"), ln("Impossible de copier cette image.", "This image couldn't be copied."));
                     }
                 }
-                Pick::Message => self.rate("Impossible de choisir un fichier", path),
+                Pick::Message => self.rate(ln("Impossible de choisir un fichier", "Can't choose a file"), path),
                 Pick::AddGame => {
                     if !self.st.custom.iter().any(|c| c.1 == path) {
                         let name = Path::new(&path).file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
@@ -757,7 +757,7 @@ impl eframe::App for App {
         }
         let f11 = cfg!(windows) && ctx.input(|i| i.key_pressed(egui::Key::F11));
         if f11 && !manette && !self.grand {
-            self.rate("Pas de manette", "Branche une manette pour ouvrir le plein écran.");
+            self.rate(ln("Pas de manette", "No controller"), ln("Branche une manette pour ouvrir le plein écran.", "Connect a controller to open full screen."));
         }
         if f11 && (manette || self.grand) || (!self.grand && self.boutons.contains(&Bouton::Menu)) {
             self.boutons.clear();
@@ -887,7 +887,7 @@ impl eframe::App for App {
         let mut en_favoris = None;
         if !q.is_empty() {
             if !idx.is_empty() {
-                blocks.push(("Résultats".into(), idx.clone()));
+                blocks.push((ln("Résultats", "Results").into(), idx.clone()));
             }
         } else if let Some(c) = rangement {
             if !idx.is_empty() {
@@ -899,12 +899,12 @@ impl eframe::App for App {
             let favs: Vec<usize> = idx.iter().copied().filter(|&i| en_tete && self.st.favs.contains(&self.games[i].id)).collect();
             en_favoris = en_tete.then_some(favs.len());
             if !favs.is_empty() {
-                blocks.push(("Favoris".into(), favs));
+                blocks.push((ln("Favoris", "Favourites").into(), favs));
             }
             let par_plateforme = dispo == CLASSIQUE && tab == TOUT && !self.st.melange;
             let groupes: Vec<Option<usize>> = if par_plateforme { self.st.plateformes.iter().map(|&n| Some(n)).collect() } else { vec![None] };
             for grp in groupes {
-                for (inst, what) in [(true, "Installés"), (false, "À installer")] {
+                for (inst, what) in [(true, ln("Installés", "Installed")), (false, ln("À installer", "Not installed"))] {
                     let list: Vec<usize> = idx.iter().copied().filter(|&i| grp.is_none_or(|n| self.games[i].group() == n) && self.games[i].installed == inst).collect();
                     if !list.is_empty() {
                         blocks.push((grp.map_or(what.to_string(), |n| format!("{} · {}", nom_plateforme(n), what.to_lowercase())), list));
@@ -1049,22 +1049,22 @@ impl eframe::App for App {
                     if self.games.is_empty() && self.scan_rx.is_some() {
                         ui.vertical_centered(|ui| {
                             ui.add_space(40.0);
-                            ui.label(RichText::new("Recherche des jeux…").font(FontId::new(24.0, gras())));
+                            ui.label(RichText::new(ln("Recherche des jeux…", "Looking for games…")).font(FontId::new(24.0, gras())));
                         });
                         return;
                     }
                     if self.games.is_empty() {
                         ui.vertical_centered(|ui| {
                             ui.add_space(40.0);
-                            ui.label(RichText::new("Aucun jeu trouvé sur ce PC").font(FontId::new(24.0, gras())));
+                            ui.label(RichText::new(ln("Aucun jeu trouvé sur ce PC", "No games found on this PC")).font(FontId::new(24.0, gras())));
                             ui.add_space(12.0);
                             for (ok, t) in &self.diag {
-                                ui.label(RichText::new(format!("{}  {t}", if *ok { "OK" } else { "Non" })).size(15.0).color(if *ok { Color32::from_rgb(0x4a, 0xde, 0x80) } else { ECHEC }));
+                                ui.label(RichText::new(format!("{}  {t}", if *ok { "OK" } else { ln("Non", "No") })).size(15.0).color(if *ok { Color32::from_rgb(0x4a, 0xde, 0x80) } else { ECHEC }));
                             }
                             ui.add_space(12.0);
-                            ui.label(RichText::new("Installe Steam ou Epic Games, lance-les une fois, puis appuie sur F5.\nOu ajoute un jeu à la main dans les réglages.").color(DOUX));
+                            ui.label(RichText::new(ln("Installe Steam ou Epic Games, lance-les une fois, puis appuie sur F5.\nOu ajoute un jeu à la main dans les réglages.", "Install Steam or Epic Games, start it once, then press F5.\nOr add a game by hand in the settings.")).color(DOUX));
                             ui.add_space(10.0);
-                            if ui.button("Ouvrir les réglages").clicked() {
+                            if ui.button(ln("Ouvrir les réglages", "Open settings")).clicked() {
                                 self.st.page = PAGE_REGLAGES;
                                 self.reglages = ONGLET_JEUX;
                                 dirty = true;
@@ -1121,7 +1121,7 @@ impl eframe::App for App {
                     }
                     let mut k = 0;
                     if blocks.is_empty() {
-                        blocks.push(("Aucun jeu à afficher".into(), vec![]));
+                        blocks.push((ln("Aucun jeu à afficher", "No games to show").into(), vec![]));
                     }
                     for (bi, (title, list)) in blocks.iter().enumerate() {
                         if bi == 0 {
@@ -1131,8 +1131,8 @@ impl eframe::App for App {
                                 dirty |= self.rangee_collections(ui);
                             }
                             if list.is_empty() && !q.is_empty() && self.filter != Filter::All {
-                                ui.label(RichText::new("La recherche ne regarde que le filtre choisi.").color(DOUX));
-                                if ui.button("Chercher dans tous les jeux").clicked() {
+                                ui.label(RichText::new(ln("La recherche ne regarde que le filtre choisi.", "Search only looks in the current filter.")).color(DOUX));
+                                if ui.button(ln("Chercher dans tous les jeux", "Search all games")).clicked() {
                                     self.filter = Filter::All;
                                 }
                             }
@@ -1157,7 +1157,7 @@ impl eframe::App for App {
                                 ui.spacing_mut().item_spacing.x = gap;
                                 for &i in row {
                                     let selected = self.sel == Some(k);
-                                    if let Some(a) = self.card(ui, i, w, accent, selected, tab == TOUT && (self.st.melange || !q.is_empty() || self.collection.is_some() || title == "Favoris")) {
+                                    if let Some(a) = self.card(ui, i, w, accent, selected, tab == TOUT && (self.st.melange || !q.is_empty() || self.collection.is_some() || title == ln("Favoris", "Favourites"))) {
                                         act = Some((i, a));
                                     }
                                     k += 1;
@@ -1225,7 +1225,7 @@ impl eframe::App for App {
                     choisi = Some(tabs[k].0);
                 }
                 if !caches.is_empty() {
-                    let b = bar_ui.add(egui::Button::new(RichText::new(format!("+{}", caches.len())).font(FontId::new(14.0, gras())).color(Color32::WHITE)).fill(Color32::TRANSPARENT).stroke(egui::Stroke::NONE).min_size(Vec2::new(40.0, 34.0)).corner_radius(17.0)).on_hover_text("Les autres plateformes");
+                    let b = bar_ui.add(egui::Button::new(RichText::new(format!("+{}", caches.len())).font(FontId::new(14.0, gras())).color(Color32::WHITE)).fill(Color32::TRANSPARENT).stroke(egui::Stroke::NONE).min_size(Vec2::new(40.0, 34.0)).corner_radius(17.0)).on_hover_text(ln("Les autres plateformes", "The other platforms"));
                     egui::Popup::menu(&b).show(|ui| {
                         ui.set_min_width(150.0);
                         for &n in &caches {
@@ -1248,7 +1248,7 @@ impl eframe::App for App {
                 bar_ui.painter().set(shape, egui::Shape::rect_filled(r, 21.0, dark));
                 bar_ui.spacing_mut().item_spacing.x = 10.0;
             } else {
-                let t = if page == PAGE_PROFIL { "Profil" } else { "Réglages" };
+                let t = if page == PAGE_PROFIL { ln("Profil", "Profile") } else { ln("Réglages", "Settings") };
                 bar_ui.label(RichText::new(t).font(FontId::new(26.0, titre())).color(Color32::WHITE));
             }
             let mut row_rect = None;
@@ -1266,9 +1266,9 @@ impl eframe::App for App {
                     ui.painter().rect_stroke(r, 21.0, egui::Stroke::new(1.5, accent), egui::StrokeKind::Inside);
                 }
                 draw_search(ui.painter(), egui::pos2(r.min.x + 22.0, r.center().y), DOUX);
-                let te = egui::TextEdit::singleline(&mut self.query).id(egui::Id::unique("recherche")).frame(egui::Frame::NONE).hint_text("Rechercher").desired_width(sw - 60.0).font(FontId::proportional(15.0)).align(egui::Align2::LEFT_CENTER).margin(egui::Margin::ZERO);
+                let te = egui::TextEdit::singleline(&mut self.query).id(egui::Id::unique("recherche")).frame(egui::Frame::NONE).hint_text(ln("Rechercher", "Search")).desired_width(sw - 60.0).font(FontId::proportional(15.0)).align(egui::Align2::LEFT_CENTER).margin(egui::Margin::ZERO);
                 let field = egui::Rect::from_min_max(egui::pos2(r.min.x + 38.0, r.min.y + 4.0), egui::pos2(r.max.x - 16.0, r.max.y - 4.0));
-                let resp = ui.put(field, te).on_hover_text("Tu peux aussi taper directement, sans cliquer ici");
+                let resp = ui.put(field, te).on_hover_text(ln("Tu peux aussi taper directement, sans cliquer ici", "You can also just start typing, no need to click here"));
                 if std::mem::take(&mut self.focus_search) {
                     resp.request_focus();
                 }

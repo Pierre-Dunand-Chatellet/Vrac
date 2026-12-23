@@ -6,10 +6,10 @@
 
 Vrac trouve tes jeux Steam, Epic Games, GOG, EA, Ubisoft Connect, Battle.net, Xbox et Amazon, et les lance en un clic. C’est gratuit et il n’y a rien à installer : on extrait, on ouvre.
 
-[English version](README.md) · [Quoi de neuf](CHANGELOG.md) · [Comment ça marche](docs/comment-ca-marche.md)
+[Page du site](https://dunandchatellet.fr/vrac/) · [English version](README.md) · [Quoi de neuf](CHANGELOG.md) · [Comment ça marche](docs/comment-ca-marche.md)
 
 > [!NOTE]
-> Sous Linux et macOS, Vrac trouve les jeux Steam ; les autres boutiques sont détectées sous Windows.
+> Vrac s’affiche en français ou en anglais, selon la langue de ton ordinateur ; tu peux changer dans Réglages > Général. Sous Linux et macOS, Vrac trouve les jeux Steam ; les autres boutiques sont détectées sous Windows.
 
 ## Cinq façons de voir tes jeux
 
@@ -26,7 +26,7 @@ L’image du haut montre la disposition Classique. Les quatre autres se choisiss
 - Affiche le temps de jeu, même hors Steam (Windows, pour les jeux lancés depuis Vrac).
 - Montre quels amis Steam jouent, et à quoi.
 - Range tes jeux dans tes propres collections, toutes boutiques mélangées.
-- Passe en plein écran quand tu branches une manette (Windows).
+- Avec une manette, passe en plein écran quand tu appuies sur Menu, ou dès l’ouverture si tu coches l’option (Windows).
 - Se met à jour en un clic (Windows et Linux).
 
 ## Premier lancement

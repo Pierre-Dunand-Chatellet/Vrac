@@ -5,17 +5,17 @@ pub(crate) fn setup_lines() -> Vec<(bool, String)> {
     match steam_root() {
         Some(r) => {
             let (id, name) = steam_user(&r).unwrap_or_default();
-            v.push((true, format!("Steam trouvé : {}", backslashes(&r).display())));
-            v.push((!id.is_empty(), if id.is_empty() { "Aucun compte Steam connecté (ouvre Steam et connecte-toi)".to_string() } else { format!("Compte Steam : {}", if name.is_empty() { &id } else { &name }) }));
+            v.push((true, lf!("Steam trouvé : {}", "Steam found: {}", backslashes(&r).display())));
+            v.push((!id.is_empty(), if id.is_empty() { ln("Aucun compte Steam connecté (ouvre Steam et connecte-toi)", "No Steam account signed in (open Steam and sign in)").to_string() } else { lf!("Compte Steam : {}", "Steam account: {}", if name.is_empty() { &id } else { &name }) }));
             if LIBRARY_UNREADABLE.load(Relaxed) {
-                v.push((false, "Bibliothèque Steam illisible : seuls les jeux installés sont listés".to_string()));
+                v.push((false, ln("Bibliothèque Steam illisible : seuls les jeux installés sont listés", "Steam library unreadable: only installed games are listed").to_string()));
             }
         }
-        None => v.push((false, "Steam introuvable".to_string())),
+        None => v.push((false, ln("Steam introuvable", "Steam not found").to_string())),
     }
     if !cfg!(all(unix, not(target_os = "macos"))) {
         let epic = epic_data().join("Manifests").exists() || plat::epic_neuf().join("installations.jsonl").exists();
-        v.push((epic, if epic { "Epic Games Launcher trouvé" } else { "Epic Games Launcher introuvable" }.to_string()));
+        v.push((epic, if epic { ln("Epic Games Launcher trouvé", "Epic Games Launcher found") } else { ln("Epic Games Launcher introuvable", "Epic Games Launcher not found") }.to_string()));
     }
     v
 }

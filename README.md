@@ -1,15 +1,15 @@
 <h1><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/titre-en-sombre.png"><img src="docs/images/titre-en-clair.png" alt="Vrac. All your games in one window." width="357" height="84"></picture></h1>
 
-<img src="docs/images/classique.webp" alt="Vrac on its main screen: the last game fills the window, with the other games below" width="830">
+<img src="docs/images/classique-en.webp" alt="Vrac on its main screen: the last game fills the window, with the other games below" width="830">
 
 <p><a href="https://github.com/Pierre-Dunand-Chatellet/Vrac/releases/latest/download/Vrac-windows.zip"><img src="docs/images/bouton-windows-en.png" alt="Download for Windows" width="222" height="46"></a> <a href="https://github.com/Pierre-Dunand-Chatellet/Vrac/releases/latest/download/Vrac-linux-x86_64.tar.gz"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/bouton-linux-sombre.png"><img src="docs/images/bouton-linux-clair.png" alt="Linux" width="83" height="46"></picture></a> <a href="https://github.com/Pierre-Dunand-Chatellet/Vrac/releases/latest/download/Vrac-macos.zip"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/bouton-macos-sombre.png"><img src="docs/images/bouton-macos-clair.png" alt="macOS" width="96" height="46"></picture></a></p>
 
 Vrac finds the games you own on Steam, Epic Games, GOG, EA, Ubisoft Connect, Battle.net, Xbox and Amazon, and starts them in one click. It is free and there is nothing to install: unzip it and open it.
 
-[Version française](README.fr.md) · [What’s new](CHANGELOG.md) · [How it works](docs/how-it-works.md)
+[Website](https://dunandchatellet.fr/vrac/en/) · [Version française](README.fr.md) · [What’s new](CHANGELOG.md) · [How it works](docs/how-it-works.md)
 
 > [!NOTE]
-> The app itself is in French only for now. On Linux and macOS, it finds Steam games; the other stores are detected on Windows.
+> Vrac follows your computer’s language, English or French; you can switch in Settings > General. On Linux and macOS, it finds Steam games; the other stores are detected on Windows.
 
 ## Five ways to see your games
 
@@ -26,7 +26,7 @@ The picture above is the Classic layout. Four more are one click away in the set
 - Shows play time, even for games outside Steam (Windows, when started from Vrac).
 - Shows which Steam friends are playing, and what.
 - Sorts your games into your own collections, across stores.
-- Goes full screen when you plug in a controller (Windows).
+- With a controller, goes full screen when you press Menu, or as soon as it opens if you turn the option on (Windows).
 - Updates itself in one click (Windows and Linux).
 
 ## First launch

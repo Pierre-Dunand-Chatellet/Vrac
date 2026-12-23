@@ -30,8 +30,8 @@ pub(crate) fn viennent_de_jouer(avant: &[Friend], apres: &[Friend]) -> Vec<(Stri
 pub(crate) fn texte_notif(joueurs: &[(String, String)]) -> Option<(String, String)> {
     match joueurs {
         [] => None,
-        [(nom, jeu)] => Some((nom.clone(), format!("Joue à {jeu}"))),
-        _ => Some((format!("{} amis jouent", joueurs.len()), joueurs.iter().map(|(n, j)| format!("{n} : {j}")).collect::<Vec<_>>().join("\n"))),
+        [(nom, jeu)] => Some((nom.clone(), lf!("Joue à {jeu}", "Playing {jeu}"))),
+        _ => Some((lf!("{} amis jouent", "{} friends are playing", joueurs.len()), joueurs.iter().map(|(n, j)| lf!("{n} : {j}", "{n}: {j}")).collect::<Vec<_>>().join("\n"))),
     }
 }
 
@@ -50,11 +50,11 @@ impl Friend {
     pub(crate) fn status(&self) -> Option<String> {
         let st = self.state?;
         Some(match st {
-            0 => "Hors ligne".into(),
-            _ if !self.game.is_empty() => format!("Joue à {}", self.game),
-            2 => "Occupé".into(),
-            3 | 4 => "Absent".into(),
-            _ => "En ligne".into(),
+            0 => ln("Hors ligne", "Offline").into(),
+            _ if !self.game.is_empty() => lf!("Joue à {}", "Playing {}", self.game),
+            2 => ln("Occupé", "Busy").into(),
+            3 | 4 => ln("Absent", "Away").into(),
+            _ => ln("En ligne", "Online").into(),
         })
     }
     pub(crate) fn rank(&self) -> u8 {
@@ -154,7 +154,7 @@ pub(crate) fn curl_get(url: &str) -> Result<String, String> {
         .stdout(Stdio::piped())
         .stderr(Stdio::null())
         .spawn()
-        .map_err(|_| "curl introuvable".to_string())?;
+        .map_err(|_| ln("curl introuvable", "curl not found").to_string())?;
     if let Some(mut i) = c.stdin.take() {
         let _ = i.write_all(format!("url = \"{url}\"\n").as_bytes());
     }
@@ -163,10 +163,10 @@ pub(crate) fn curl_get(url: &str) -> Result<String, String> {
     let (body, code) = t.rsplit_once('\n').unwrap_or(("", t.as_str()));
     match code.trim() {
         "200" => Ok(body.to_string()),
-        "401" | "403" => Err(format!("{CLE_REFUSEE} : vérifie-la dans les réglages.")),
-        "429" => Err("Steam limite les demandes : nouvel essai dans une minute.".into()),
-        "000" | "" => Err("Steam injoignable (pas de connexion ?)".into()),
-        c => Err(format!("Steam a répondu avec l'erreur {c}.")),
+        "401" | "403" => Err(lf!("{} : vérifie-la dans les réglages.", "{}: check it in the settings.", tr(CLE_REFUSEE))),
+        "429" => Err(ln("Steam limite les demandes : nouvel essai dans une minute.", "Steam is limiting requests: trying again in a minute.").into()),
+        "000" | "" => Err(ln("Steam injoignable (pas de connexion ?)", "Can't reach Steam (no connection?)").into()),
+        c => Err(lf!("Steam a répondu avec l'erreur {c}.", "Steam replied with error {c}.")),
     }
 }
 
@@ -285,7 +285,7 @@ fn public_friends(mut amis: Vec<Friend>, rates: &mut HashMap<u64, u8>) -> Option
         (f.state, f.game, f.appid) = (Some(etat), jeu, appid);
         if t.contains("class=\"persona in-game") && f.game.is_empty() {
             let v: serde_json::Value = curl_lot(&[format!("{base}/{}/json", f.id.saturating_sub(STEAM64))]).first().and_then(|t| serde_json::from_str(t).ok()).unwrap_or_default();
-            f.game = v["in_game"]["name"].as_str().filter(|s| !s.is_empty()).unwrap_or("un jeu").to_string();
+            f.game = v["in_game"]["name"].as_str().filter(|s| !s.is_empty()).unwrap_or(ln("un jeu", "a game")).to_string();
         }
     }
     amis.sort_by_key(|f| (f.rank(), f.name.to_lowercase()));
@@ -312,16 +312,16 @@ pub(crate) fn spawn_friends(ctx: egui::Context, key: String, sans_cle: bool, gen
             return;
         }
         if !key.is_empty() && !valid_key(&key) {
-            send(FriendsMsg::Error("Une clé d'API Steam fait 32 caractères (chiffres et lettres de A à F).".into()));
+            send(FriendsMsg::Error(ln("Une clé d'API Steam fait 32 caractères (chiffres et lettres de A à F).", "A Steam API key is 32 characters long (digits and letters A to F).").into()));
             return;
         }
         let Some(me) = steam_root().and_then(|r| my_id64(&r)) else {
-            send(FriendsMsg::Error("Aucun compte Steam connecté : statut des amis indisponible.".into()));
+            send(FriendsMsg::Error(ln("Aucun compte Steam connecté : statut des amis indisponible.", "No Steam account signed in: friends' status unavailable.").into()));
             return;
         };
         let (mut connus, mut rates) = (locaux, HashMap::new());
         while generation.load(Relaxed) == mine {
-            let lu = if key.is_empty() { public_friends(connus.clone(), &mut rates).ok_or_else(|| "Statut des amis indisponible : Steam ne répond pas.".to_string()) } else { api_friends(&key, me) };
+            let lu = if key.is_empty() { public_friends(connus.clone(), &mut rates).ok_or_else(|| ln("Statut des amis indisponible : Steam ne répond pas.", "Friends' status unavailable: Steam isn't responding.").to_string()) } else { api_friends(&key, me) };
             let (m, stop) = match lu {
                 Ok(v) => {
                     // Décidé ici : une fenêtre réduite ne redessine plus rien.
@@ -339,7 +339,7 @@ pub(crate) fn spawn_friends(ctx: egui::Context, key: String, sans_cle: bool, gen
                     (FriendsMsg::List(v, true), false)
                 }
                 Err(e) => {
-                    let refused = e.starts_with(CLE_REFUSEE);
+                    let refused = e.starts_with(tr(CLE_REFUSEE));
                     (FriendsMsg::Error(e), refused)
                 }
             };

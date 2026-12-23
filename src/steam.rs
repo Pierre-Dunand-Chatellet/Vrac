@@ -86,7 +86,7 @@ fn fiche(id: u32, r: &V) -> Option<Fiche> {
     }
     let img = |k: &str, taille: &str| {
         let i = c.get("library_assets_full")?.get(k)?.get(taille)?;
-        i.get("french").or_else(|| i.get("english"))?.s().filter(|s| !s.contains("..")).map(str::to_string)
+        i.get(ln("french", "english")).or_else(|| i.get("english"))?.s().filter(|s| !s.contains("..")).map(str::to_string)
     };
     Some(Fiche { id, name: c.get("name")?.s()?.to_string(), images: [img("library_capsule", "image"), img("library_hero", "image"), img("library_logo", "image"), img("library_hero", "image2x")] })
 }

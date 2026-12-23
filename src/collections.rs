@@ -21,7 +21,7 @@ impl App {
     /// La rangée de pilules sous les filtres. Vrai si le choix a changé.
     pub(crate) fn rangee_collections(&mut self, ui: &mut egui::Ui) -> bool {
         let noms: Vec<(String, usize)> = self.st.collections.iter().map(|c| (c.nom.clone(), self.taille_collection(c))).collect();
-        let items: Vec<(&str, Option<usize>)> = std::iter::once(("Toutes", None)).chain(noms.iter().map(|(n, k)| (n.as_str(), Some(*k)))).collect();
+        let items: Vec<(&str, Option<usize>)> = std::iter::once((ln("Toutes", "All"), None)).chain(noms.iter().map(|(n, k)| (n.as_str(), Some(*k)))).collect();
         let on = self.collection.as_ref().map_or(0, |c| noms.iter().position(|n| n.0 == *c).map_or(0, |k| k + 1));
         let mut change = false;
         ui.horizontal_wrapped(|ui| {
@@ -42,7 +42,7 @@ impl App {
 
     /// La partie des Réglages : renommer, supprimer. Vrai s'il faut enregistrer.
     pub(crate) fn regle_collections(&mut self, ui: &mut egui::Ui) -> bool {
-        ui.label(RichText::new("Clic droit sur un jeu > Collections pour l'y ranger. Supprimer une collection ne touche pas aux jeux.").color(DOUX));
+        ui.label(RichText::new(ln("Clic droit sur un jeu > Collections pour l'y ranger. Supprimer une collection ne touche pas aux jeux.", "Right-click a game > Collections to add it to one. Deleting a collection doesn't touch the games.")).color(DOUX));
         ui.add_space(4.0);
         let (mut change, mut retire) = (false, None);
         for i in 0..self.st.collections.len() {
@@ -52,7 +52,7 @@ impl App {
                 let id = egui::Id::unique(("collection", i));
                 let mut nom = ui.data(|d| d.get_temp::<String>(id)).unwrap_or_else(|| ancien.clone());
                 let r = ui.add(egui::TextEdit::singleline(&mut nom).desired_width(220.0).char_limit(40));
-                r.widget_info(|| egui::WidgetInfo::labeled(egui::Role::TextInput, true, format!("Nom de la collection {ancien}")));
+                r.widget_info(|| egui::WidgetInfo::labeled(egui::Role::TextInput, true, lf!("Nom de la collection {ancien}", "Name of the collection {ancien}")));
                 if r.lost_focus() {
                     let autres: Vec<Collection> = self.st.collections.iter().enumerate().filter(|(k, _)| *k != i).map(|(_, c)| c.clone()).collect();
                     if nom.trim() != ancien && nom_libre(&autres, &nom) {
@@ -66,8 +66,8 @@ impl App {
                 } else if r.changed() {
                     ui.data_mut(|d| d.insert_temp(id, nom));
                 }
-                ui.label(RichText::new(format!("{n} {}", if n > 1 { "jeux" } else { "jeu" })).color(DOUX));
-                if ui.button("Supprimer").clicked() {
+                ui.label(RichText::new(format!("{n} {}", if n > 1 || (n == 0 && anglais()) { ln("jeux", "games") } else { ln("jeu", "game") })).color(DOUX));
+                if ui.button(ln("Supprimer", "Delete")).clicked() {
                     retire = Some(i);
                 }
             });
@@ -96,7 +96,7 @@ impl App {
             if !self.st.collections.is_empty() {
                 ui.separator();
             }
-            if ui.button("Nouvelle collection…").clicked() {
+            if ui.button(ln("Nouvelle collection…", "New collection…")).clicked() {
                 act = Some(Act::NouvelleCollection);
                 ui.close();
             }
@@ -112,26 +112,26 @@ impl App {
         let cadre = egui::Frame::popup(&ctx.global_style()).inner_margin(20.0).corner_radius(14.0);
         let r = egui::Modal::new(egui::Id::unique("creation")).frame(cadre).show(ctx, |ui| {
             ui.set_width(320.0);
-            ui.label(RichText::new("Nouvelle collection").font(FontId::new(20.0, gras())).color(Color32::WHITE));
+            ui.label(RichText::new(ln("Nouvelle collection", "New collection")).font(FontId::new(20.0, gras())).color(Color32::WHITE));
             ui.add_space(8.0);
-            let r = ui.add(egui::TextEdit::singleline(&mut c.nom).hint_text("Avec les potes, À finir…").desired_width(f32::INFINITY).char_limit(40).background_color(FOND).margin(egui::Margin::symmetric(10, 8)));
-            r.widget_info(|| egui::WidgetInfo::labeled(egui::Role::TextInput, true, "Nom de la collection"));
+            let r = ui.add(egui::TextEdit::singleline(&mut c.nom).hint_text(ln("Avec les potes, À finir…", "With friends, To finish…")).desired_width(f32::INFINITY).char_limit(40).background_color(FOND).margin(egui::Margin::symmetric(10, 8)));
+            r.widget_info(|| egui::WidgetInfo::labeled(egui::Role::TextInput, true, ln("Nom de la collection", "Collection name")));
             let entree = r.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
             if !entree {
                 r.request_focus();
             }
             if !libre && !plie(&c.nom).is_empty() {
-                ui.label(RichText::new("Ce nom est déjà pris.").color(DOUX));
+                ui.label(RichText::new(ln("Ce nom est déjà pris.", "That name is already taken.")).color(DOUX));
             }
             ui.add_space(8.0);
             ui.horizontal(|ui| {
-                cree = (ui.add_enabled(libre, egui::Button::new("Créer")).clicked() || entree) && libre;
-                ferme = ui.button("Annuler").clicked();
+                cree = (ui.add_enabled(libre, egui::Button::new(ln("Créer", "Create"))).clicked() || entree) && libre;
+                ferme = ui.button(ln("Annuler", "Cancel")).clicked();
             });
         });
         if cree {
             let nom = c.nom.trim().to_string();
-            self.dit(None, format!("Collection « {nom} » créée"), if c.jeu.is_some() { "Le jeu y est rangé." } else { "Clic droit sur un jeu pour l'y ranger." });
+            self.dit(None, lf!("Collection « {nom} » créée", "Collection “{nom}” created"), if c.jeu.is_some() { ln("Le jeu y est rangé.", "The game is in it.") } else { ln("Clic droit sur un jeu pour l'y ranger.", "Right-click a game to add it.") });
             self.st.collections.push(Collection { nom, jeux: c.jeu.into_iter().collect() });
             return true;
         }

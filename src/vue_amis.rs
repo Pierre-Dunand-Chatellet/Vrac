@@ -17,12 +17,12 @@ impl App {
         let shown: Vec<Friend> = tries.into_iter().filter(|f| f.online() || online == 0).take(if ui.available_width() < 420.0 { 3 } else { 5 }).collect();
         let more = if self.friends_live { online } else { self.friends.len() - shown.len() };
         let (size, step) = (32.0, 24.0);
-        let texte = if self.friends_live { format!("{more} en ligne") } else { format!("+{more}") };
+        let texte = if self.friends_live { lf!("{more} en ligne", "{more} online") } else { format!("+{more}") };
         let more_g = (more > 0 || self.friends_live).then(|| ui.painter().layout_no_wrap(texte, FontId::new(13.0, gras()), Color32::WHITE));
         let w = size + step * (shown.len() - 1) as f32 + more_g.as_ref().map_or(0.0, |g| g.size().x + 26.0);
         let (r, resp) = ui.allocate_exact_size(Vec2::new(w + 12.0, 42.0), Sense::click());
         let n = self.friends.len();
-        resp.widget_info(|| egui::WidgetInfo::selected(egui::Role::Button, true, self.friends_open, format!("Amis Steam, {n}")));
+        resp.widget_info(|| egui::WidgetInfo::selected(egui::Role::Button, true, self.friends_open, lf!("Amis Steam, {n}", "Steam friends, {n}")));
         let h = fade(ui.ctx(), resp.id.with("survol"), resp.hovered() || self.friends_open, 0.12);
         ui.painter().rect_filled(r, 21.0, mix(bg, Color32::from_rgb(0x2a, 0x2d, 0x33), h));
         let mut x = r.min.x + 6.0;
@@ -44,9 +44,9 @@ impl App {
             ui.painter().galley(egui::pos2(x + size - step + 10.0, y), g, Color32::WHITE);
         }
         let tip = if self.friends_live {
-            format!("{} amis, {online} en ligne", self.friends.len())
+            lf!("{} amis, {online} en ligne", "{} friends, {online} online", self.friends.len())
         } else {
-            format!("{} amis Steam", self.friends.len())
+            lf!("{} amis Steam", "{} Steam friends", self.friends.len())
         };
         if resp.on_hover_text(tip).clicked() {
             self.friends_open = !self.friends_open;
@@ -70,10 +70,10 @@ impl App {
         let mut friends: Vec<Friend> = self.friends.iter().filter(|f| plie(&f.name).contains(&q) || plie(&f.game).contains(&q)).cloned().collect();
         friends.sort_by_key(|f| (f.rank(), !self.st.amis_epingles.contains(&f.id), f.name.to_lowercase()));
         let groupe = |f: &Friend| match (f.state, f.rank()) {
-            (None, _) => "Statut inconnu",
-            (_, 0) => "En jeu",
-            (_, 1 | 2) => "En ligne",
-            _ => "Hors ligne",
+            (None, _) => ln("Statut inconnu", "Status unknown"),
+            (_, 0) => ln("En jeu", "In game"),
+            (_, 1 | 2) => ln("En ligne", "Online"),
+            _ => ln("Hors ligne", "Offline"),
         };
         friends.sort_by_key(|f| f.state.is_none());
         let mut go_settings = false;
@@ -86,41 +86,41 @@ impl App {
             egui::Frame::new().fill(SURFACE).corner_radius(16.0).stroke(egui::Stroke::new(1.0, Color32::from_white_alpha(22))).inner_margin(16.0).show(ui, |ui| {
                 ui.set_width(width - 32.0);
                 ui.horizontal(|ui| {
-                    ui.label(RichText::new("Amis").font(FontId::new(18.0, gras())).color(Color32::WHITE));
+                    ui.label(RichText::new(ln("Amis", "Friends")).font(FontId::new(18.0, gras())).color(Color32::WHITE));
                     ui.label(RichText::new(self.friends.len().to_string()).size(15.0).color(DOUX));
                     if self.friends_live {
                         let online = self.friends.iter().filter(|f| f.online()).count();
-                        ui.label(RichText::new(format!("· {online} en ligne")).size(13.0).color(DOUX));
+                        ui.label(RichText::new(lf!("· {online} en ligne", "· {online} online")).size(13.0).color(DOUX));
                     }
                 });
                 ui.add_space(6.0);
                 if self.friends.len() > 8 {
-                    ui.add(egui::TextEdit::singleline(&mut self.ami_cherche).id(egui::Id::unique("cherche-ami")).hint_text("Chercher un ami ou un jeu").background_color(FOND).margin(egui::Margin::symmetric(10, 7)).desired_width(f32::INFINITY));
+                    ui.add(egui::TextEdit::singleline(&mut self.ami_cherche).id(egui::Id::unique("cherche-ami")).hint_text(ln("Chercher un ami ou un jeu", "Search for a friend or a game")).background_color(FOND).margin(egui::Margin::symmetric(10, 7)).desired_width(f32::INFINITY));
                     ui.add_space(4.0);
                 }
                 let max_h = (ctx.content_rect().height() - pos.y - 150.0).clamp(120.0, 440.0);
                 egui::ScrollArea::vertical().max_height(max_h).auto_shrink([false, true]).show(ui, |ui| {
                     if friends.is_empty() {
-                        ui.label(RichText::new("Aucun ami à ce nom.").color(DOUX));
+                        ui.label(RichText::new(ln("Aucun ami à ce nom.", "No friend by that name.")).color(DOUX));
                     }
                     let mut titre_vu = "";
                     for f in &friends {
                         let titre = groupe(f);
-                        if titre != titre_vu && (self.friends_live || titre != "Statut inconnu") {
+                        if titre != titre_vu && (self.friends_live || titre != ln("Statut inconnu", "Status unknown")) {
                             titre_vu = titre;
                             ui.add_space(4.0);
                             ui.label(RichText::new(format!("{titre} · {}", friends.iter().filter(|g| groupe(g) == titre).count())).font(FontId::new(12.5, gras())).color(DOUX));
                         }
                         let (row, resp) = ui.allocate_exact_size(Vec2::new(ui.available_width(), 46.0), Sense::click());
-                        let label = format!("Écrire à {} dans Steam", f.name);
+                        let label = lf!("Écrire à {} dans Steam", "Message {} on Steam", f.name);
                         resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Link, true, &label));
                         let jeu = self.jeu_de(f);
                         let bouton = jeu.map(|i| {
-                            let texte = if self.games[i].installed { "Jouer" } else { "Installer" };
+                            let texte = if self.games[i].installed { ln("Jouer", "Play") } else { ln("Installer", "Install") };
                             let g = ui.painter().layout_no_wrap(texte.into(), FontId::new(13.0, gras()), FOND);
                             let r = egui::Rect::from_min_size(egui::pos2(row.max.x - g.size().x - 28.0, row.center().y - 14.0), Vec2::new(g.size().x + 24.0, 28.0));
                             let b = ui.interact(r, resp.id.with("jouer"), Sense::click());
-                            b.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, format!("{texte} : {}", self.games[i].name)));
+                            b.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, lf!("{texte} : {}", "{texte}: {}", self.games[i].name)));
                             (i, r, b, g)
                         });
                         let sur_bouton = bouton.as_ref().is_some_and(|b| b.2.hovered());
@@ -130,27 +130,27 @@ impl App {
                         }
                         let epinglee = self.st.amis_epingles.contains(&f.id);
                         resp.context_menu(|ui| {
-                            if ui.button("Écrire dans Steam").clicked() {
+                            if ui.button(ln("Écrire dans Steam", "Message on Steam")).clicked() {
                                 chat = Some(f.id);
                                 ui.close();
                             }
-                            if ui.button("Voir le profil Steam").clicked() {
+                            if ui.button(ln("Voir le profil Steam", "View Steam profile")).clicked() {
                                 lien_steam = Some(format!("steam://url/SteamIDPage/{}", f.id));
                                 ui.close();
                             }
-                            if ui.button(if epinglee { "Ne plus épingler" } else { "Épingler en haut" }).clicked() {
+                            if ui.button(if epinglee { ln("Ne plus épingler", "Unpin") } else { ln("Épingler en haut", "Pin to top") }).clicked() {
                                 epingle = Some(f.id);
                                 ui.close();
                             }
                         });
-                        if resp.on_hover_text(format!("{label}\nClic droit : profil, épingler")).on_hover_cursor(egui::CursorIcon::PointingHand).clicked() && !self.popup_at_press {
+                        if resp.on_hover_text(lf!("{label}\nClic droit : profil, épingler", "{label}\nRight-click: profile, pin")).on_hover_cursor(egui::CursorIcon::PointingHand).clicked() && !self.popup_at_press {
                             chat = Some(f.id);
                         }
                         let droite = bouton.as_ref().map_or(row.max.x, |b| b.1.min.x - 4.0);
                         if let Some((i, r, b, g)) = bouton {
                             ui.painter().rect_filled(r, 14.0, if b.hovered() { Color32::from_gray(225) } else { Color32::WHITE });
                             ui.painter().galley(r.center() - g.size() / 2.0, g, FOND);
-                            if b.on_hover_text(format!("{} : même jeu que {}", self.games[i].name, f.name)).clicked() {
+                            if b.on_hover_text(lf!("{} : même jeu que {}", "{}: same game as {}", self.games[i].name, f.name)).clicked() {
                                 jouer = Some(i);
                             }
                         }
@@ -187,13 +187,13 @@ impl App {
                 ui.add_space(8.0);
                 let note = match (&self.friends_err, self.friends_live) {
                     (Some(e), _) => RichText::new(e.as_str()).color(ROUGE),
-                    (None, true) if self.api_key.is_empty() => RichText::new("Statut lu sur les pages publiques de Steam, toutes les 2 minutes. La liste peut contenir des gens croisés en jeu.").color(DOUX),
-                    (None, false) if self.st.amis_statut && self.api_key.is_empty() => RichText::new("Lecture du statut…").color(DOUX),
-                    (None, true) => RichText::new("Statut lu avec ta clé d'API Steam, mis à jour chaque minute.").color(DOUX),
-                    (None, false) => RichText::new("Sans clé d'API, Steam ne dit pas qui est en ligne. Cette liste vient du cache de Steam sur ce PC : elle peut contenir des gens croisés en jeu.").color(DOUX),
+                    (None, true) if self.api_key.is_empty() => RichText::new(ln("Statut lu sur les pages publiques de Steam, toutes les 2 minutes. La liste peut contenir des gens croisés en jeu.", "Status read from public Steam pages, every 2 minutes. The list may include people you met in games.")).color(DOUX),
+                    (None, false) if self.st.amis_statut && self.api_key.is_empty() => RichText::new(ln("Lecture du statut…", "Reading status…")).color(DOUX),
+                    (None, true) => RichText::new(ln("Statut lu avec ta clé d'API Steam, mis à jour chaque minute.", "Status read with your Steam API key, updated every minute.")).color(DOUX),
+                    (None, false) => RichText::new(ln("Sans clé d'API, Steam ne dit pas qui est en ligne. Cette liste vient du cache de Steam sur ce PC : elle peut contenir des gens croisés en jeu.", "Without an API key, Steam doesn't say who is online. This list comes from Steam's cache on this PC: it may include people you met in games.")).color(DOUX),
                 };
                 ui.label(note.size(12.5));
-                let lien = if self.api_key.is_empty() { "Ajouter une clé dans les réglages" } else { "Ouvrir les réglages" };
+                let lien = if self.api_key.is_empty() { ln("Ajouter une clé dans les réglages", "Add a key in the settings") } else { ln("Ouvrir les réglages", "Open settings") };
                 if !self.friends_live && ui.link(RichText::new(lien).size(12.5)).clicked() {
                     go_settings = true;
                 }

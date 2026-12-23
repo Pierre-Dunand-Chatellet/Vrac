@@ -13,6 +13,7 @@ mod historique;
 mod essais;
 mod images;
 mod jeux;
+mod langue;
 mod maj;
 mod manette;
 mod messages;
@@ -40,6 +41,7 @@ use epic::*;
 use historique::*;
 use images::*;
 use jeux::*;
+use langue::*;
 use maj::*;
 use manette::*;
 use messages::*;
@@ -94,6 +96,7 @@ fn main() -> eframe::Result {
     // Avant de lire les réglages : sans eux, c'est une première installation, sans nouveautés à raconter.
     let deja_installe = state_path().exists() || state_path().with_extension("json.bak").exists();
     let st = load_state();
+    applique_langue(st.langue);
     let [w, h] = st.win.unwrap_or([1100.0, 720.0]);
     // Windows : 140 px de plus pour les boutons ─ ☐ ✕ de la barre du haut, sinon la recherche recouvre les onglets.
     let min_w = if cfg!(windows) { 1000.0 } else { 860.0 };

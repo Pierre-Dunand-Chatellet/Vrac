@@ -67,51 +67,51 @@ impl App {
         if show_store {
             parts.push(
                 match g.store {
-                    Store::Other => "Autre",
+                    Store::Other => ln("Autre", "Other"),
                     _ => nom_plateforme(g.group()),
                 }
                 .into(),
             );
         }
         if g.downloading {
-            parts.push("Téléchargement en cours".into());
+            parts.push(ln("Téléchargement en cours", "Downloading").into());
         }
         if g.update {
-            parts.push("Mise à jour en attente".into());
+            parts.push(ln("Mise à jour en attente", "Update pending").into());
         } else if self.mis_a_jour(g) {
-            parts.push("Mis à jour".into());
+            parts.push(ln("Mis à jour", "Updated").into());
         }
         if g.playtime > 0 {
             parts.push(fmt_time(g.playtime));
         } else if g.installed && g.store == Store::Steam && self.last(g) == 0 {
-            parts.push("Jamais lancé".into());
+            parts.push(ln("Jamais lancé", "Never played").into());
         }
         let sub = one_line(p, &parts.join(" · "), FontId::proportional(12.5), DOUX, w - 2.0);
-        let a11y = if g.installed { g.name.clone() } else { format!("{}, à installer", g.name) };
+        let a11y = if g.installed { g.name.clone() } else { lf!("{}, à installer", "{}, not installed", g.name) };
         let a11y = if parts.is_empty() { a11y } else { format!("{a11y}, {}", parts.join(", ")) };
         resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, &a11y));
-        let star_label = format!("{} : {}", g.name, if fav { "retirer des favoris" } else { "ajouter aux favoris" });
+        let star_label = lf!("{} : {}", "{}: {}", g.name, if fav { ln("retirer des favoris", "remove from favourites") } else { ln("ajouter aux favoris", "add to favourites") });
         star.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, &star_label));
         p.galley(egui::pos2(rect.min.x + 1.0, cover.max.y + 28.0), sub, DOUX);
 
         let mut tip = match (g.installed, g.update) {
-            (false, _) if g.downloading => "Téléchargement en cours (clique pour ouvrir le lanceur)".to_string(),
-            (false, _) => "Installer (ouvre Steam / Epic)".to_string(),
-            (true, true) => "Lancer (Steam fera d'abord la mise à jour)".to_string(),
-            (true, false) => "Lancer".to_string(),
+            (false, _) if g.downloading => ln("Téléchargement en cours (clique pour ouvrir le lanceur)", "Downloading (click to open the launcher)").to_string(),
+            (false, _) => ln("Installer (ouvre Steam / Epic)", "Install (opens Steam / Epic)").to_string(),
+            (true, true) => ln("Lancer (Steam fera d'abord la mise à jour)", "Play (Steam will update it first)").to_string(),
+            (true, false) => ln("Lancer", "Play").to_string(),
         };
         let last = self.last(g);
         if last > 0 {
-            tip += &format!("\nDernier lancement : {}", fmt_ago(last));
+            tip += &lf!("\nDernier lancement : {}", "\nLast played: {}", fmt_ago(last));
         }
         if g.size > 0 {
-            tip += &format!("\n{} sur le disque", fmt_go(g.size));
+            tip += &lf!("\n{} sur le disque", "\n{} on disk", fmt_go(g.size));
         }
         if !joueurs.is_empty() {
             let noms: Vec<&str> = joueurs.iter().map(|f| f.name.as_str()).collect();
-            tip += &format!("\n{} {} en ce moment", noms.join(", "), if noms.len() > 1 { "y jouent" } else { "y joue" });
+            tip += &lf!("\n{} {} en ce moment", "\n{} {} right now", noms.join(", "), if noms.len() > 1 { ln("y jouent", "are playing") } else { ln("y joue", "is playing") });
         }
-        tip += "\nClic droit : plus d'actions";
+        tip += ln("\nClic droit : plus d'actions", "\nRight-click: more actions");
         let resp = resp.on_hover_text(tip);
         let mut act = self.game_menu(&resp, i);
         if self.popup_at_press {
@@ -140,10 +140,10 @@ impl App {
         let last = self.last(&g);
         let mut info: Vec<String> = vec![];
         if g.playtime > 0 {
-            info.push(format!("{} de jeu", fmt_time(g.playtime)));
+            info.push(lf!("{} de jeu", "{} played", fmt_time(g.playtime)));
         }
         if last > 0 {
-            info.push(format!("Lancé {}", fmt_ago(last)));
+            info.push(lf!("Lancé {}", "Played {}", fmt_ago(last)));
         }
         if g.size > 0 {
             info.push(fmt_go(g.size));
@@ -157,8 +157,8 @@ impl App {
         let label = if let Some(e) = etiquette {
             e
         } else if tirage {
-            "Au hasard"
-        } else if last > 0 { "Dernier lancé" } else { "Le plus joué" };
+            ln("Au hasard", "Random")
+        } else if last > 0 { ln("Dernier lancé", "Last played") } else { ln("Le plus joué", "Most played") };
         let menu = self.game_menu(&resp, i);
         // En défilant, le texte s'arrête sous la barre du haut : elle est translucide et porte des icônes.
         let haut = ctx.content_rect().min.y + BARRE_H;
@@ -244,8 +244,8 @@ impl App {
         let mut act = None;
         let jouer_r = egui::Rect::from_min_size(egui::pos2(x0, btn_y), Vec2::new(150.0, btn_h));
         let jouer = ui.interact(jouer_r, egui::Id::unique("hero-jouer"), Sense::click());
-        let verbe = if g.installed { "Jouer" } else { "Installer" };
-        jouer.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, format!("{verbe} : {}", g.name)));
+        let verbe = if g.installed { ln("Jouer", "Play") } else { ln("Installer", "Install") };
+        jouer.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, lf!("{verbe} : {}", "{verbe}: {}", g.name)));
         let (jh, jp) = (fade(&ctx, jouer.id.with("survol"), jouer.hovered(), 0.12), press(&ctx, &jouer));
         let jouer_r = egui::Rect::from_center_size(jouer_r.center(), jouer_r.size() * jp);
         p.rect_filled(jouer_r, jouer_r.height() / 2.0, mix(Color32::WHITE, Color32::from_gray(225), jh));
@@ -257,26 +257,26 @@ impl App {
         let fav = self.st.favs.contains(&g.id);
         let fav_r = egui::Rect::from_min_size(egui::pos2(jouer_r.max.x + 12.0, btn_y), Vec2::new(136.0, btn_h));
         let favb = ui.interact(fav_r, egui::Id::unique("hero-fav"), Sense::click());
-        favb.widget_info(|| egui::WidgetInfo::selected(egui::Role::CheckBox, true, fav, format!("Favori : {}", g.name)));
+        favb.widget_info(|| egui::WidgetInfo::selected(egui::Role::CheckBox, true, fav, lf!("Favori : {}", "Favourite: {}", g.name)));
         let (fh, fp) = (fade(&ctx, favb.id.with("survol"), favb.hovered(), 0.12), press(&ctx, &favb));
         let fav_r = egui::Rect::from_center_size(fav_r.center(), fav_r.size() * fp);
         p.rect_filled(fav_r, fav_r.height() / 2.0, Color32::from_white_alpha((28.0 + 18.0 * fh) as u8));
         p.rect_stroke(fav_r, fav_r.height() / 2.0, egui::Stroke::new(1.0, Color32::from_white_alpha(40)), egui::StrokeKind::Inside);
-        let fg = p.layout_no_wrap("Favori".into(), FontId::new(16.0 * fp, gras()), Color32::WHITE);
+        let fg = p.layout_no_wrap(ln("Favori", "Favourite").into(), FontId::new(16.0 * fp, gras()), Color32::WHITE);
         let fx = fav_r.center().x - (fg.size().x + 24.0) / 2.0;
         draw_star(p, egui::pos2(fx + 8.0, fav_r.center().y), 8.0, fav, if fav { accent } else { Color32::WHITE });
         p.galley(egui::pos2(fx + 24.0, fav_r.center().y - fg.size().y / 2.0), fg, Color32::WHITE);
-        let favb = favb.on_hover_text(if fav { "Retirer des favoris" } else { "Ajouter aux favoris" });
+        let favb = favb.on_hover_text(if fav { ln("Retirer des favoris", "Remove from favourites") } else { ln("Ajouter aux favoris", "Add to favourites") });
         let mut autre = false;
         if tirage {
             let r = egui::Rect::from_min_size(egui::pos2(x0 + 150.0 + 12.0 + 136.0 + 12.0, btn_y), Vec2::new(140.0, btn_h));
             let b = ui.interact(r, egui::Id::unique("hero-autre"), Sense::click());
-            b.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, "Un autre jeu au hasard"));
+            b.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, ln("Un autre jeu au hasard", "Another random game")));
             let (h, a) = (fade(&ctx, b.id.with("survol"), b.hovered(), 0.12), press(&ctx, &b));
             let r = egui::Rect::from_center_size(r.center(), r.size() * a);
             p.rect_filled(r, r.height() / 2.0, Color32::from_white_alpha((28.0 + 18.0 * h) as u8));
             p.rect_stroke(r, r.height() / 2.0, egui::Stroke::new(1.0, Color32::from_white_alpha(40)), egui::StrokeKind::Inside);
-            let g = p.layout_no_wrap("Un autre".into(), FontId::new(16.0 * a, gras()), Color32::WHITE);
+            let g = p.layout_no_wrap(ln("Un autre", "Another one").into(), FontId::new(16.0 * a, gras()), Color32::WHITE);
             let x = r.center().x - (g.size().x + 24.0) / 2.0;
             draw_dice(p, egui::pos2(x + 8.0, r.center().y), Color32::WHITE);
             p.galley(egui::pos2(x + 24.0, r.center().y - g.size().y / 2.0), g, Color32::WHITE);

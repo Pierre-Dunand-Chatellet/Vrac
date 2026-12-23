@@ -311,7 +311,7 @@ impl App {
             let dessus = survolee == Some(c);
             // Seule la carte sous la souris prend le clic : leurs cadres droits se recouvrent.
             let resp = ui.interact(cadre, egui::Id::unique(("vitrine", &id)), if dessus { Sense::click() } else { Sense::hover() });
-            resp.widget_info(|| egui::WidgetInfo::selected(egui::Role::Button, true, k == cur, if installe { nom.clone() } else { format!("{nom}, à installer") }));
+            resp.widget_info(|| egui::WidgetInfo::selected(egui::Role::Button, true, k == cur, if installe { nom.clone() } else { lf!("{nom}, à installer", "{nom}, not installed") }));
             if let Some(a) = self.game_menu(&resp, i) {
                 act = Some((i, a));
             }
@@ -451,8 +451,9 @@ impl App {
 
     fn choix_tri(&mut self, ui: &mut egui::Ui) -> bool {
         let mut change = false;
-        ui.label(RichText::new("Trier").color(DOUX));
+        ui.label(RichText::new(ln("Trier", "Sort")).color(DOUX));
         for (n, t) in TRIS {
+            let t = tr(t);
             if ui.radio(self.st.sort == n, t).clicked() {
                 self.st.sort = n;
                 self.sel = None;
@@ -475,9 +476,9 @@ impl App {
                 ui.label(RichText::new(combien.to_string()).size(16.0).color(DOUX));
             }
             ui.add_space(10.0);
-            let mut filtres = vec![("Tous", Filter::All), ("Installés", Filter::Installed), ("Favoris", Filter::Fav)];
+            let mut filtres = vec![(ln("Tous", "All"), Filter::All), (ln("Installés", "Installed"), Filter::Installed), (ln("Favoris", "Favourites"), Filter::Fav)];
             if !self.st.hidden.is_empty() {
-                filtres.push(("Masqués", Filter::Hidden));
+                filtres.push((ln("Masqués", "Hidden"), Filter::Hidden));
             } else if self.filter == Filter::Hidden {
                 self.filter = Filter::All;
             }
@@ -488,22 +489,22 @@ impl App {
                 self.sel = None;
             }
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                let (resp, h) = nav_button(ui, None, if self.scan_rx.is_some() { "Recherche des jeux…" } else { "Rescanner les bibliothèques (F5)" });
+                let (resp, h) = nav_button(ui, None, if self.scan_rx.is_some() { ln("Recherche des jeux…", "Looking for games…") } else { ln("Rescanner les bibliothèques (F5)", "Rescan libraries (F5)") });
                 *rescan |= resp.clicked();
                 let (r, col) = (resp.rect, mix(Color32::from_gray(215), Color32::WHITE, h));
                 match self.spin(&ctx, time) {
                     Some(angle) => draw_refresh_turned(&ui.painter().clone().with_clip_rect(r), r.center(), col, angle),
                     None => draw_refresh(ui.painter(), r.center(), col),
                 }
-                let tri = TRIS.iter().find(|t| t.0 == self.st.sort).map_or("", |t| t.1);
-                let menu = icon_pill(ui, draw_tri, &if court { tri.to_string() } else { format!("Tri : {}", tri.to_lowercase().replace("a–z", "A–Z")) }).on_hover_text("Changer l'ordre des jeux");
+                let tri = TRIS.iter().find(|t| t.0 == self.st.sort).map_or("", |t| tr(t.1));
+                let menu = icon_pill(ui, draw_tri, &if court { tri.to_string() } else { lf!("Tri : {}", "Sort: {}", tri.to_lowercase().replace("a–z", "A–Z")) }).on_hover_text(ln("Changer l'ordre des jeux", "Change the order of games"));
                 egui::Popup::menu(&menu).show(|ui| {
                     ui.set_min_width(170.0);
                     *dirty |= self.choix_tri(ui);
                     if groupes {
                         ui.separator();
-                        ui.label(RichText::new("Ranger").color(DOUX));
-                        for (melange, t) in [(false, "Par plateforme"), (true, "Tout mélangé")] {
+                        ui.label(RichText::new(ln("Ranger", "Group")).color(DOUX));
+                        for (melange, t) in [(false, ln("Par plateforme", "By platform")), (true, ln("Tout mélangé", "All together"))] {
                             if ui.radio(self.st.melange == melange, t).clicked() {
                                 self.st.melange = melange;
                                 self.sel = None;
@@ -512,7 +513,7 @@ impl App {
                         }
                     }
                 });
-                if sans_recherche && self.candidats.len() > 1 && icon_pill(ui, draw_dice, if court { "Hasard" } else { "Au hasard" }).on_hover_text("Propose un jeu installé parmi ceux affichés, sans le lancer").clicked() {
+                if sans_recherche && self.candidats.len() > 1 && icon_pill(ui, draw_dice, if court { ln("Hasard", "Random") } else { ln("Au hasard", "Random") }).on_hover_text(ln("Propose un jeu installé parmi ceux affichés, sans le lancer", "Suggests one of the installed games shown, without starting it")).clicked() {
                     self.tire_au_sort(&ctx);
                     self.remonte = true;
                 }
@@ -524,9 +525,9 @@ impl App {
     pub(crate) fn menu_tri_filtre(&mut self, ui: &mut egui::Ui, tous: &str) -> bool {
         let change = self.choix_tri(ui);
         ui.separator();
-        ui.label(RichText::new("Afficher").color(DOUX));
+        ui.label(RichText::new(ln("Afficher", "Show")).color(DOUX));
         let masques = !self.st.hidden.is_empty();
-        for (f, t) in [(Filter::All, tous), (Filter::Installed, "Installés"), (Filter::Distant, "À installer"), (Filter::Fav, "Favoris"), (Filter::Hidden, "Masqués")] {
+        for (f, t) in [(Filter::All, tous), (Filter::Installed, ln("Installés", "Installed")), (Filter::Distant, ln("À installer", "Not installed")), (Filter::Fav, ln("Favoris", "Favourites")), (Filter::Hidden, ln("Masqués", "Hidden"))] {
             if (f != Filter::Hidden || masques) && (f != Filter::Installed || !self.en_vitrine()) && ui.radio(self.filter == f && self.collection.is_none(), t).clicked() {
                 self.filter = f;
                 self.collection = None;
@@ -551,16 +552,16 @@ impl App {
         let r = egui::Rect::from_min_max(egui::pos2(full.min.x + MARGE, y), egui::pos2(full.max.x - MARGE, y + 34.0));
         let mut u = ui.new_child(egui::UiBuilder::new().max_rect(r).layout(Layout::right_to_left(Align::Center)));
         u.spacing_mut().item_spacing.x = 8.0;
-        let menu = icon_pill(&mut u, draw_tri, if court { "Trier" } else { "Trier et filtrer" });
+        let menu = icon_pill(&mut u, draw_tri, if court { ln("Trier", "Sort") } else { ln("Trier et filtrer", "Sort and filter") });
         egui::Popup::menu(&menu).show(|ui| {
             ui.set_min_width(190.0);
-            *dirty |= self.menu_tri_filtre(ui, "Jeux installés");
+            *dirty |= self.menu_tri_filtre(ui, ln("Jeux installés", "Installed games"));
             ui.separator();
-            if ui.button("Rescanner les bibliothèques (F5)").clicked() {
+            if ui.button(ln("Rescanner les bibliothèques (F5)", "Rescan libraries (F5)")).clicked() {
                 *rescan = true;
             }
         });
-        if self.candidats.len() > 1 && icon_pill(&mut u, draw_dice, if court { "Hasard" } else { "Au hasard" }).on_hover_text("Propose un jeu installé parmi ceux affichés, sans le lancer").clicked() {
+        if self.candidats.len() > 1 && icon_pill(&mut u, draw_dice, if court { ln("Hasard", "Random") } else { ln("Au hasard", "Random") }).on_hover_text(ln("Propose un jeu installé parmi ceux affichés, sans le lancer", "Suggests one of the installed games shown, without starting it")).clicked() {
             self.tire_au_sort(&ctx);
         }
     }
@@ -661,9 +662,9 @@ impl App {
         let etoile = ui.interact(etoile_r, egui::Id::unique(("star", &g.id)), Sense::click());
         let fav = self.st.favs.contains(&g.id);
         let survol = fade(&ctx, resp.id.with("survol"), resp.hovered() || etoile.hovered(), 0.15);
-        let a11y = if g.installed { g.name.clone() } else { format!("{}, à installer", g.name) };
+        let a11y = if g.installed { g.name.clone() } else { lf!("{}, à installer", "{}, not installed", g.name) };
         resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, &a11y));
-        etoile.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, format!("{} : {}", g.name, if fav { "retirer des favoris" } else { "ajouter aux favoris" })));
+        etoile.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, lf!("{} : {}", "{}: {}", g.name, if fav { ln("retirer des favoris", "remove from favourites") } else { ln("ajouter aux favoris", "add to favourites") })));
         let cle = if vedette { format!("hero:{}", g.id) } else if large { format!("bande:{}", g.id) } else { g.id.clone() };
         let tex = if vedette {
             self.image(time, cle.clone(), Kind::Hero, || (g.hero.clone(), Self::cover_srcs(&g)))
@@ -690,7 +691,7 @@ impl App {
             pose(None, Color32::TRANSPARENT, Color32::from_black_alpha(225));
             let texte = Vec2::new((r.width() * 0.62).clamp(298.0, 460.0), (r.height() * 0.3).clamp(60.0, 150.0));
             let infos = self.infos(&g).join("  ·  ");
-            let titre = if tirage { "Au hasard" } else if self.last(&g) > 0 { "Dernier lancé" } else { "Le plus joué" };
+            let titre = if tirage { ln("Au hasard", "Random") } else if self.last(&g) > 0 { ln("Dernier lancé", "Last played") } else { ln("Le plus joué", "Most played") };
             if let Some(a) = self.fiche(ui, &p, i, egui::pos2(r.min.x + 26.0, r.max.y - 26.0 - 46.0), texte, Some(titre), infos, tirage && r.width() > 500.0, accent, time) {
                 act = Some(a);
             }
@@ -749,7 +750,7 @@ impl App {
         let mut change = false;
         ui.spacing_mut().item_spacing.x = 2.0;
         let pastille = ui.painter().add(egui::Shape::Noop);
-        for (page, nom, dessin) in [(PAGE_JEUX, "Jeux", draw_grid as Dessin), (PAGE_PROFIL, "Profil", draw_person), (PAGE_REGLAGES, "Réglages", draw_gear)] {
+        for (page, nom, dessin) in [(PAGE_JEUX, ln("Jeux", "Games"), draw_grid as Dessin), (PAGE_PROFIL, ln("Profil", "Profile"), draw_person), (PAGE_REGLAGES, ln("Réglages", "Settings"), draw_gear)] {
             let ici = self.st.page == page;
             let (resp, h) = nav_button(ui, Some(ici), nom);
             if ici {
@@ -764,7 +765,7 @@ impl App {
             }
         }
         if cfg!(windows) && MANETTE.load(Relaxed) {
-            let (resp, h) = nav_button(ui, None, "Plein écran, pour la manette (F11)");
+            let (resp, h) = nav_button(ui, None, ln("Plein écran, pour la manette (F11)", "Full screen, for controllers (F11)"));
             draw_tele(ui.painter(), resp.rect.center(), mix(Color32::from_gray(215), Color32::WHITE, h));
             if resp.clicked() {
                 self.bascule_grand(ctx);
@@ -780,9 +781,10 @@ impl App {
         ui.horizontal_wrapped(|ui| {
             ui.spacing_mut().item_spacing = Vec2::new(12.0, 12.0);
             for (n, (nom, aide)) in DISPOSITIONS.iter().enumerate() {
+                let (nom, aide) = (tr(nom), tr(aide));
                 let ici = self.st.disposition == n;
                 let (r, resp) = ui.allocate_exact_size(Vec2::new(150.0, 122.0), Sense::click());
-                resp.widget_info(|| egui::WidgetInfo::selected(egui::Role::RadioButton, true, ici, format!("Disposition {nom}")));
+                resp.widget_info(|| egui::WidgetInfo::selected(egui::Role::RadioButton, true, ici, lf!("Disposition {nom}", "{nom} layout")));
                 let h = fade(ui.ctx(), resp.id.with("survol"), resp.hovered(), 0.12);
                 let e = egui::Rect::from_min_size(r.min, Vec2::new(150.0, 92.0));
                 let p = ui.painter().with_clip_rect(e.expand(3.0));
@@ -790,7 +792,7 @@ impl App {
                 miniature(&p.with_clip_rect(e), e, n, mix(Color32::from_gray(120), Color32::from_gray(165), h), accent);
                 p.rect_stroke(e, 10.0, if ici { egui::Stroke::new(2.0, Color32::WHITE) } else { egui::Stroke::new(1.0, Color32::from_white_alpha((30.0 + 50.0 * h) as u8)) }, egui::StrokeKind::Inside);
                 ui.painter().text(egui::pos2(e.center().x, e.max.y + 7.0), egui::Align2::CENTER_TOP, nom, FontId::new(14.0, gras()), if ici { Color32::WHITE } else { DOUX });
-                if resp.on_hover_text(*aide).clicked() && !ici {
+                if resp.on_hover_text(aide).clicked() && !ici {
                     self.st.disposition = n;
                     self.filter = Filter::All;
                     self.sel = None;

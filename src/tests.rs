@@ -613,3 +613,27 @@ fn nouveau_lanceur_epic() {
     assert_eq!((date_iso("1970-01-01T00:00:00Z"), date_iso("2024-02-29T00:00:00Z"), date_iso("n'importe quoi")), (0, 1_709_164_800, 0));
     fs::remove_dir_all(&d).unwrap();
 }
+
+#[test]
+fn langue_du_systeme() {
+    for (code, attendu) in [("fr", true), ("fr-FR", true), ("fr_CA.UTF-8", true), ("en-US", false), ("C.UTF-8", false), ("fro", false), ("", false)] {
+        assert_eq!(francais(code), attendu, "{code}");
+    }
+}
+
+#[test]
+fn tout_est_traduit() {
+    let mut textes: Vec<&str> = vec![CLE_REFUSEE, plat::REGLAGE_ANIMATIONS, plat::PROGRAMME, plat::TROUVES_SEULS, plat::TROUSSEAU, "Autres"];
+    textes.extend(ACCENTS.iter().map(|a| a.1));
+    textes.extend(DISPOSITIONS.iter().flat_map(|d| [d.0, d.1]));
+    for e in HISTORIQUE {
+        textes.push(e.date);
+        for (titre, lignes) in e.blocs {
+            textes.push(titre);
+            textes.extend(lignes.iter().filter_map(|t| pour_ici(t, true)));
+        }
+    }
+    for t in textes.into_iter().filter(|t| !t.is_empty()) {
+        assert!(traduction(t).is_some(), "pas de texte anglais pour : {t}");
+    }
+}

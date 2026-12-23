@@ -51,13 +51,13 @@ The interface uses [eframe / egui](https://github.com/emilk/egui). [`compiler.ym
 - Linux and macOS: opened on GitHub's virtual machines with a fake Steam folder, never on a real computer.
 - GOG, EA, Ubisoft Connect, Battle.net and Amazon: tested with fake entries, not with real games. Xbox: tested with one real game.
 - Controller and full screen: never tested with a real controller.
-- The interface is in French only.
+- The interface is in English and French. Any other system language gets English.
 
 ## More pictures
 
-![Full screen for a controller: the chosen game in large, then a row of covers](grand.jpg)
+![Full screen for a controller: the chosen game in large, then a row of covers](grand-en.jpg)
 
-![Right-click menu, with collections](menu.jpg)
+![Right-click menu, with collections](menu-en.jpg)
 
 ![Steam friends panel](amis.jpg)
 

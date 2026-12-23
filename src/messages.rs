@@ -105,11 +105,11 @@ impl App {
     pub(crate) fn annonce_ami(&mut self, nom: String, jeu: String) {
         let ici = self.games.iter().find(|g| plie(&g.name) == plie(&jeu)).map(|g| (g.id.clone(), g.installed));
         let ami = self.friends.iter().find(|f| f.name == nom).cloned().unwrap_or(Friend { id: 0, name: nom.clone(), avatar: String::new(), state: Some(1), game: jeu.clone(), appid: String::new() });
-        let mut m = Message::new(Image::Ami(Box::new(ami)), &nom, format!("Vient de lancer {jeu}"));
+        let mut m = Message::new(Image::Ami(Box::new(ami)), &nom, lf!("Vient de lancer {jeu}", "Just started {jeu}"));
         if let Some((id, installe)) = ici {
             m.decor = Some(id.clone());
             if installe {
-                m = m.bouton("Jouer", Geste::Jeu(id, Act::Play));
+                m = m.bouton(ln("Jouer", "Play"), Geste::Jeu(id, Act::Play));
             }
         }
         self.annonce(m);
@@ -119,21 +119,21 @@ impl App {
     pub(crate) fn annonce_jeux(&mut self, noms: &[String], faite: bool) {
         let Some(g) = noms.first().and_then(|n| self.games.iter().find(|g| g.name == *n)).cloned() else { return };
         let (titre, texte) = match (noms.len(), faite) {
-            (1, true) => (g.name.clone(), "Vient d'être mis à jour".to_string()),
-            (1, false) => (g.name.clone(), "Une mise à jour attend d'être installée".to_string()),
-            (n, true) => (format!("{n} jeux mis à jour"), nouveautes::enumere(noms)),
-            (n, false) => (format!("{n} mises à jour en attente"), nouveautes::enumere(noms)),
+            (1, true) => (g.name.clone(), ln("Vient d'être mis à jour", "Just got updated").to_string()),
+            (1, false) => (g.name.clone(), ln("Une mise à jour attend d'être installée", "An update is waiting to be installed").to_string()),
+            (n, true) => (lf!("{n} jeux mis à jour", "{n} games updated"), nouveautes::enumere(noms)),
+            (n, false) => (lf!("{n} mises à jour en attente", "{n} updates pending"), nouveautes::enumere(noms)),
         };
         let mut m = Message::new(Image::Jeu(g.id.clone()), titre, texte);
         if noms.len() == 1 && faite {
-            m = m.bouton("Jouer", Geste::Jeu(g.id, Act::Play));
+            m = m.bouton(ln("Jouer", "Play"), Geste::Jeu(g.id, Act::Play));
         }
         self.annonce(m);
     }
 
     pub(crate) fn annonce_version(&mut self, v: String) {
-        let m = Message::new(Image::Signe(draw_download_plein, Color32::WHITE), format!("Vrac {v} est disponible"), format!("Tu as la {}. {}", env!("CARGO_PKG_VERSION"), if POSSIBLE { "Vrac se relance tout seul." } else { "Tes réglages sont gardés." }));
-        self.annonce(Message { duree: f64::INFINITY, ..m }.bouton(if POSSIBLE { "Mettre à jour" } else { "Télécharger" }, Geste::Installer(v.clone())).bouton("Plus tard", Geste::PlusTard(v)));
+        let m = Message::new(Image::Signe(draw_download_plein, Color32::WHITE), lf!("Vrac {v} est disponible", "Vrac {v} is available"), lf!("Tu as la {}. {}", "You have {}. {}", env!("CARGO_PKG_VERSION"), if POSSIBLE { ln("Vrac se relance tout seul.", "Vrac restarts by itself.") } else { ln("Tes réglages sont gardés.", "Your settings are kept.") }));
+        self.annonce(Message { duree: f64::INFINITY, ..m }.bouton(if POSSIBLE { ln("Mettre à jour", "Update") } else { ln("Télécharger", "Download") }, Geste::Installer(v.clone())).bouton(ln("Plus tard", "Later"), Geste::PlusTard(v)));
     }
 
     /// `ancre` : le coin haut droit de la pile. `s` : l'échelle, plus grande sur une télé.
@@ -152,7 +152,7 @@ impl App {
             }
             if m.progres {
                 let r = self.maj.as_ref().map_or(1.0, |m| m.recu);
-                m.texte = if r < 1.0 { format!("Téléchargement… {} %", (r * 100.0) as u32) } else { "Vérification, puis Vrac se relance.".into() };
+                m.texte = if r < 1.0 { lf!("Téléchargement… {} %", "Downloading… {}%", (r * 100.0) as u32) } else { ln("Vérification, puis Vrac se relance.", "Checking, then Vrac restarts.").into() };
             }
             if m.debut < 0.0 {
                 (self.messages[k].debut, self.messages[k].fin) = (time, time + m.duree);
@@ -267,7 +267,7 @@ impl App {
         if !m.progres {
             let croix = egui::Rect::from_min_size(egui::pos2(r.max.x - 34.0 * s, r.min.y + 4.0 * s), Vec2::splat(30.0 * s));
             let cr = ui.interact(croix, ui.scope_id().with(("croix", m.id)), Sense::click());
-            cr.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, "Fermer le message"));
+            cr.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, ln("Fermer le message", "Close message")));
             let ch = fade(&ctx, cr.id.with("survol"), cr.hovered(), 0.12);
             if ch > 0.0 {
                 p.circle_filled(croix.center(), 12.0 * s, Color32::from_white_alpha((40.0 * ch) as u8));
@@ -298,7 +298,7 @@ impl App {
             let b = egui::Rect::from_min_size(egui::pos2(bx, by), Vec2::new(l, 34.0 * s));
             bx += l + 8.0 * s;
             let br = ui.interact(b, ui.scope_id().with(("bouton", m.id, n)), Sense::click());
-            br.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, format!("{nom} : {}", m.titre)));
+            br.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, lf!("{nom} : {}", "{nom}: {}", m.titre)));
             let h = fade(&ctx, br.id.with("survol"), br.hovered(), 0.12);
             let b = egui::Rect::from_center_size(b.center(), b.size() * press(&ctx, &br));
             let (fond, encre) = if n == 0 { (mix(Color32::WHITE, Color32::from_gray(222), h), FOND) } else { (Color32::from_white_alpha((34.0 + 24.0 * h) as u8), Color32::WHITE) };
