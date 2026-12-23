@@ -26,6 +26,8 @@ pub(crate) const SURFACE: Color32 = Color32::from_rgb(0x19, 0x1b, 0x1f);
 pub(crate) const DOUX: Color32 = Color32::from_rgb(0xb4, 0xb7, 0xbe);
 pub(crate) const GRIS_SUR_BLANC: Color32 = Color32::from_rgb(0x5b, 0x5f, 0x68);
 pub(crate) const EN_LIGNE: Color32 = Color32::from_rgb(0x57, 0xcb, 0xde);
+/// Ce qui ne marche pas : la même couleur quel que soit l'accent choisi.
+pub(crate) const ECHEC: Color32 = Color32::from_rgb(0xfb, 0x92, 0x3c);
 pub(crate) const EN_JEU: Color32 = Color32::from_rgb(0x90, 0xd4, 0x4f);
 pub(crate) const TEX_W: u32 = 300;
 pub(crate) const TEX_H: u32 = 450;
@@ -183,8 +185,10 @@ pub(crate) struct State {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(crate) couleur: Option<[u8; 3]>,
     pub(crate) card_w: f32,
-    /// Classique, éventail, scène ou collage.
+    /// Classique, éventail, scène, collage ou bibliothèque.
     pub(crate) disposition: usize,
+    /// Sections repliées dans la liste de la bibliothèque.
+    pub(crate) plis: HashSet<usize>,
     pub(crate) page: usize,
     pub(crate) tab: usize,
     pub(crate) sort: usize,
@@ -232,7 +236,7 @@ pub(crate) struct State {
 }
 impl Default for State {
     fn default() -> Self {
-        State { favs: HashSet::new(), last: HashMap::new(), accent: 0, couleur: None, card_w: 170.0, disposition: 0, page: 0, tab: 0, sort: 2, hidden: HashSet::new(), on_launch: 0, win: None, maximized: false, custom: vec![], api_key: String::new(), motion: Some(0), effects: true, transparence: 0.5, plateformes: ordre_plateformes(&[]), plateformes_cachees: HashSet::new(), melange: false, amis_epingles: HashSet::new(), amis_statut: true, amis_annonce: true, amis_windows: true, nouvelle_version: true, version_ignoree: String::new(), collections: vec![], compter: true, grand_au_demarrage: false, maj_annonce: true, version_vue: String::new(), versions: HashMap::new(), maj: HashMap::new(), maj_attente: HashSet::new() }
+        State { favs: HashSet::new(), last: HashMap::new(), accent: 0, couleur: None, card_w: 170.0, disposition: 0, plis: HashSet::new(), page: 0, tab: 0, sort: 2, hidden: HashSet::new(), on_launch: 0, win: None, maximized: false, custom: vec![], api_key: String::new(), motion: Some(0), effects: true, transparence: 0.5, plateformes: ordre_plateformes(&[]), plateformes_cachees: HashSet::new(), melange: false, amis_epingles: HashSet::new(), amis_statut: true, amis_annonce: true, amis_windows: true, nouvelle_version: true, version_ignoree: String::new(), collections: vec![], compter: true, grand_au_demarrage: false, maj_annonce: true, version_vue: String::new(), versions: HashMap::new(), maj: HashMap::new(), maj_attente: HashSet::new() }
     }
 }
 pub(crate) fn state_path() -> PathBuf {

@@ -218,6 +218,7 @@ impl App {
         }
         if go_settings {
             self.st.page = PAGE_REGLAGES;
+            self.reglages = ONGLET_AMIS;
             self.friends_open = false;
             save_state(&self.st);
         }

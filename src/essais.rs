@@ -8,6 +8,8 @@ pub(crate) struct Essais {
     file: VecDeque<String>,
     attente: u32,
     pub(crate) boutons: Vec<Bouton>,
+    /// Messages à montrer : « ami Nom;Jeu », « maj Jeu;Jeu », « attente Jeu », « rate Titre;Texte ».
+    pub(crate) annonces: Vec<String>,
 }
 
 fn dossier() -> Option<PathBuf> {
@@ -71,6 +73,7 @@ impl Essais {
                 "menu" => Some(Bouton::Menu),
                 _ => None,
             }),
+            "annonce" => self.annonces.push(l[8..].to_string()),
             "manette" => MANETTE.store(mots[1] == "oui", Relaxed),
             "attends" => self.attente = mots[1].parse().unwrap_or(1),
             "photo" => {

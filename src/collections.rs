@@ -67,7 +67,7 @@ impl App {
                     ui.data_mut(|d| d.insert_temp(id, nom));
                 }
                 ui.label(RichText::new(format!("{n} {}", if n > 1 { "jeux" } else { "jeu" })).color(DOUX));
-                if ui.small_button("Supprimer").clicked() {
+                if ui.button("Supprimer").clicked() {
                     retire = Some(i);
                 }
             });
@@ -131,7 +131,7 @@ impl App {
         });
         if cree {
             let nom = c.nom.trim().to_string();
-            self.toast(ctx, format!("Collection « {nom} » créée"));
+            self.dit(None, format!("Collection « {nom} » créée"), if c.jeu.is_some() { "Le jeu y est rangé." } else { "Clic droit sur un jeu pour l'y ranger." });
             self.st.collections.push(Collection { nom, jeux: c.jeu.into_iter().collect() });
             return true;
         }

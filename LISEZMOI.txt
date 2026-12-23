@@ -24,7 +24,7 @@ Ce qu'elle lit et ce qu'elle envoie
     avatars des amis, depuis les serveurs d'images de Steam, d'Epic, de GOG et du Microsoft Store), gardées ensuite
     dans %LOCALAPPDATA%\Vrac\covers. Si tu ajoutes une clé d'API Steam : une demande
     par minute à api.steampowered.com pour le statut des amis. Sans clé : la fiche publique
-    de chaque ami sur steamcommunity.com, toutes les 2 minutes (Réglages > Amis Steam pour
+    de chaque ami sur steamcommunity.com, toutes les 2 minutes (Réglages > Amis pour
     couper). Au démarrage : une demande à GitHub pour savoir s'il y a une nouvelle version.
   - Tes réglages (favoris, jeux masqués, taille de fenêtre) sont dans
     %APPDATA%\Vrac\state.json. La clé d'API, si tu en mets une, est gardée dans le
@@ -35,11 +35,11 @@ Ce qu'elle lit et ce qu'elle envoie
 
 Les onglets
   En haut à gauche : Jeux, Profil, Réglages, Plein écran. Puis une pilule par
-  plateforme qui a des jeux, puis Tout. Réglages > Plateformes : changer l'ordre, en cacher.
+  plateforme qui a des jeux, puis Tout. Réglages > Jeux : changer l'ordre, en cacher.
   - Steam : tous les jeux Steam du compte, dans un seul onglet.
   - Amis : les ronds en haut à droite. Clique dessus pour la liste : en jeu, en
     ligne, hors ligne. Sans clé, elle peut contenir des gens croisés en jeu et ne sait rien
-    des profils privés. Une clé d'API Steam (facultative, Réglages > Amis Steam) donne la
+    des profils privés. Une clé d'API Steam (facultative, Réglages > Amis) donne la
     vraie liste. Bouton Jouer si tu as le même jeu. Clic droit : écrire, profil, épingler.
     Clique sur un ami pour lui écrire dans Steam.
   - Epic : la liste « à installer » vient du cache du lanceur Epic, elle peut contenir
@@ -48,8 +48,8 @@ Les onglets
     vrais jeux : dis-moi s'il en manque.
   - Xbox : les jeux du Microsoft Store et de l'appli Xbox installés sur le PC.
   - Temps de jeu hors Steam : compté pour les jeux lancés depuis Vrac, même si Vrac se
-    ferme pendant la partie. Réglages > Au lancement d'un jeu pour couper.
-  - Autres : Roblox et Minecraft sont trouvés tout seuls. Réglages > « Ajouter un jeu... »
+    ferme pendant la partie. Réglages > Général pour couper.
+  - Autres : Roblox et Minecraft sont trouvés tout seuls. Réglages > Jeux > « Ajouter un jeu... »
     pour un .exe ou un raccourci (un jeu sans boutique, par exemple).
 
 Astuces
@@ -58,23 +58,23 @@ Astuces
   - F11 (ou le bouton Menu de la manette) : plein écran avec de grandes pochettes, fait
     pour jouer depuis le canapé. Échap ou B pour en sortir.
   - Jeux mis à jour : Vrac te le dit à l'ouverture, et l'écrit sous la pochette jusqu'à ta
-    prochaine partie. Réglages > Mises à jour pour couper.
+    prochaine partie. Réglages > Général pour couper.
   - Un ami lance un jeu : message dans Vrac, ou notification de Windows si Vrac est réduit.
-    Réglages > Amis Steam pour couper.
+    Réglages > Amis pour couper.
   - Au hasard : Vrac propose un de tes jeux installés.
   - Manette Xbox : croix ou stick pour choisir, A lancer, B effacer, X favori, Y au hasard,
     LB et RB changer d'onglet.
   - Tape directement pour chercher (« cs2 » trouve Counter-Strike 2). Flèches + Entrée pour lancer. Échap efface. F5 rescanne.
-  - Réglages > « Au lancement d'un jeu » : rester ouvert, se réduire ou se fermer.
+  - Réglages > Général : rester ouvert, se réduire ou se fermer.
   - Fond transparent et flouté (Windows 11 ; translucide sous Windows 10) et animations douces.
-    Réglages > Transparence : un curseur, d'opaque à transparent.
-    Réglages > Effets visuels > Désactivés : fond opaque, plus rien n'est animé.
-  - Réglages > Animations : Douces par défaut, ou Réduites (fondus seulement), Aucune, ou
+    Réglages > Apparence : un curseur, d'opaque à transparent.
+    Réglages > Apparence > Effets visuels > Désactivés : fond opaque, plus rien n'est animé.
+  - Réglages > Apparence > Animations : Douces par défaut, ou Réduites (fondus seulement), Aucune, ou
     « Comme Windows » : l'appli suit alors Paramètres > Accessibilité > Effets visuels >
     Effets d'animation, même si on le change pendant qu'elle est ouverte.
 
 Ça ne marche pas ?
-  Ouvre les Réglages (roue en haut à gauche), section Diagnostic : elle dit ce que l'appli a trouvé (Steam,
+  Ouvre les Réglages (roue en haut à gauche), onglet Aide : elle dit ce que l'appli a trouvé (Steam,
   compte, Epic). Si ton Steam est dans un dossier inhabituel, lance l'appli avec la
   variable d'environnement VRAC_STEAM=le\dossier\de\Steam.
   Si « bibliothèque illisible » s'affiche : Steam a changé le format de son cache ;

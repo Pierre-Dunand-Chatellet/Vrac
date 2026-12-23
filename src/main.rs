@@ -1,6 +1,7 @@
 #![cfg_attr(windows, windows_subsystem = "windows")]
 mod amis;
 mod app;
+mod bibliotheque;
 mod boutiques;
 mod cartes;
 mod collections;
@@ -13,6 +14,7 @@ mod essais;
 mod images;
 mod jeux;
 mod manette;
+mod messages;
 mod modele;
 #[cfg(windows)]
 mod notif;
@@ -38,7 +40,9 @@ use historique::*;
 use images::*;
 use jeux::*;
 use manette::*;
+use messages::*;
 use modele::*;
+use pages::*;
 use recherche::*;
 use steam::*;
 use temps::*;

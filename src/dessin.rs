@@ -38,8 +38,28 @@ pub(crate) fn apply_theme(ctx: &egui::Context, accent: Color32) {
     v.extreme_bg_color = SURFACE;
     v.selection.bg_fill = accent.gamma_multiply(0.45);
     v.widgets.hovered.bg_stroke.color = accent;
+    v.hyperlink_color = rgb(0x7db8ff);
+    v.override_text_color = None;
+    v.widgets.noninteractive.fg_stroke.color = Color32::from_gray(222);
+    v.widgets.inactive.fg_stroke.color = Color32::from_gray(238);
+    for w in [&mut v.widgets.noninteractive, &mut v.widgets.inactive, &mut v.widgets.hovered, &mut v.widgets.active, &mut v.widgets.open] {
+        w.corner_radius = 9.into();
+    }
+    v.menu_corner_radius = 12.into();
     ctx.set_visuals(v);
-    ctx.all_styles_mut(|s| s.animation_time = 0.0);
+    ctx.all_styles_mut(|s| {
+        s.animation_time = 0.0;
+        // De quoi viser sans s'appliquer : boutons, cases et lignes de menu font 32 px de haut.
+        s.spacing.interact_size.y = 32.0;
+        s.spacing.button_padding = Vec2::new(14.0, 6.0);
+        s.spacing.icon_width = 20.0;
+        s.spacing.icon_width_inner = 11.0;
+        s.spacing.icon_spacing = 8.0;
+        s.spacing.slider_width = 180.0;
+        for t in [egui::TextStyle::Body, egui::TextStyle::Button] {
+            s.text_styles.insert(t, FontId::proportional(14.5));
+        }
+    });
 }
 
 pub(crate) static MOUVEMENT: AtomicU8 = AtomicU8::new(0);

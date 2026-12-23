@@ -35,7 +35,7 @@ Ce qu'il lit et ce qu'il envoie
   - Pour tout enlever : supprime Vrac.app et ces deux dossiers « Vrac ».
 
 Ce qui marche, et ce qui est incertain sur Mac
-  - Fond transparent (Réglages > Transparence) et animations douces (Réglages > Effets visuels > Désactivés pour tout couper).
+  - Fond transparent (Réglages > Apparence) et animations douces (Réglages > Apparence > Effets visuels > Désactivés pour tout couper).
   - Onglets Steam / Autres / Tout, Profil, Réglages, amis Steam, installés et à installer, temps de jeu,
     tri, recherche au clavier, clic droit, favoris, jeux masqués : comme sous Windows.
   - Epic Games : Vrac cherche les données du lanceur Epic dans les dossiers où elles
@@ -50,7 +50,7 @@ Astuces
   - Clic droit sur un jeu : dossier, page du magasin, pochette perso, masquer, désinstaller.
 
 Ça ne marche pas ?
-  Ouvre les Réglages (roue en haut à gauche), section Diagnostic : elle dit ce que l'appli a trouvé (Steam,
+  Ouvre les Réglages (roue en haut à gauche), onglet Aide : elle dit ce que l'appli a trouvé (Steam,
   compte). Dis-le sur https://github.com/Pierre-Dunand-Chatellet/Vrac/issues
 
 Limites

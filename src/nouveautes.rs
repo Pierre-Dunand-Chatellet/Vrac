@@ -66,10 +66,10 @@ impl App {
         }
         if self.st.maj_annonce {
             if !faites.is_empty() {
-                self.notifs.push_back(format!("Mis à jour : {}", enumere(&faites)));
+                self.annonce_jeux(&faites, true);
             }
             if !attente.is_empty() {
-                self.notifs.push_back(format!("Mise à jour en attente : {}", enumere(&attente)));
+                self.annonce_jeux(&attente, false);
             }
         }
     }

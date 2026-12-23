@@ -24,11 +24,17 @@ pub(crate) const HISTORIQUE: &[Etape] = &[
                 "La lumière du dernier jeu lancé éclaire toute la page.",
                 "Une seule ligne de boutons au-dessus des jeux. Le tri est dans un menu.",
             ]),
-            ("Trois autres dispositions", &[
+            ("Plus pratique", &[
+                "Les messages sont de vraies cartes, en haut à droite, avec la pochette du jeu ou la photo de ton ami.",
+                "Un bouton dans la carte : Jouer quand un ami lance un jeu, Annuler quand tu en masques un.",
+                "Les Réglages sont rangés en cinq onglets, avec des boutons et des menus plus grands.",
+            ]),
+            ("Quatre autres dispositions", &[
+                "Bibliothèque : tous tes jeux dans une liste à gauche, par plateforme, et la page du jeu à droite.",
                 "Éventail : tes jeux en main, comme des cartes.",
                 "Scène : des boîtiers en relief, avec leur reflet.",
                 "Collage : un mur d'images de tailles différentes.",
-                "Tu choisis dans Réglages > Disposition. Classique reste celle de départ.",
+                "Tu choisis dans Réglages > Apparence. Classique reste celle de départ.",
             ]),
         ],
     },
@@ -43,7 +49,7 @@ pub(crate) const HISTORIQUE: &[Etape] = &[
                 "Collections : clic droit sur un jeu pour le ranger dans tes propres listes.",
                 "W:Temps de jeu compté aussi hors Steam, pour les jeux lancés depuis Vrac.",
                 "Vrac te dit à l'ouverture quels jeux ont été mis à jour.",
-                "Réglages > Plateformes : change leur ordre ou cache celles que tu veux.",
+                "Réglages > Jeux : change leur ordre ou cache celles que tu veux.",
             ]),
             ("Choisir et lancer", &[
                 "W:Manette Xbox, et plein écran avec de grandes pochettes (F11 ou bouton Menu).",

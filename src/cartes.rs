@@ -123,7 +123,8 @@ impl App {
         act
     }
 
-    pub(crate) fn hero(&mut self, ui: &mut egui::Ui, i: usize, h: f32, accent: Color32, now_t: f64, tirage: bool) -> Option<Act> {
+    #[allow(clippy::too_many_arguments)]
+    pub(crate) fn hero(&mut self, ui: &mut egui::Ui, i: usize, h: f32, accent: Color32, now_t: f64, tirage: bool, etiquette: Option<&str>) -> Option<Act> {
         let (rect, resp) = ui.allocate_exact_size(Vec2::new(ui.available_width(), h), Sense::click());
         let g = self.games[i].clone();
         let hero = self.image(now_t, format!("hero:{}", g.id), Kind::Hero, || (g.hero.clone(), Self::cover_srcs(&g)));
@@ -162,7 +163,15 @@ impl App {
         if g.size > 0 {
             info.push(fmt_go(g.size));
         }
-        let label = if tirage {
+        if etiquette.is_some() {
+            info = self.infos(&g).split_off(1);
+            if g.size > 0 {
+                info.push(fmt_go(g.size));
+            }
+        }
+        let label = if let Some(e) = etiquette {
+            e
+        } else if tirage {
             "Au hasard"
         } else if last > 0 { "Dernier lancé" } else { "Le plus joué" };
         let menu = self.game_menu(&resp, i);

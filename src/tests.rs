@@ -1,3 +1,4 @@
+use crate::bibliotheque::autre_section;
 use crate::nouveautes::*;
 use super::*;
 use std::time::Instant;
@@ -498,4 +499,25 @@ fn collections_et_plein_ecran() {
     let c = [Collection { nom: "À finir".into(), jeux: HashSet::new() }];
     assert!(nom_libre(&c, "Coop") && !nom_libre(&c, " a FINIR ") && !nom_libre(&c, "  "));
     assert_eq!([(0, 20), (5, 20), (19, 20), (3, 4)].map(|(s, n)| grand::premiere(s, n, 8)), [0, 3, 12, 0]);
+}
+
+#[test]
+fn messages_ranges() {
+    let m = |t: &str, reponse| Message { reponse, ..Message::new(Image::Jeu("a".into()), t, "") };
+    let mut pile = vec![];
+    for x in [m("ami", false), m("lancement", true), m("maj", false), m("masqué", true)] {
+        range_message(&mut pile, x);
+    }
+    let titres: Vec<&str> = pile.iter().map(|m| m.titre.as_str()).collect();
+    assert_eq!(titres, ["masqué", "ami", "maj"], "une réponse remplace la précédente et passe devant");
+}
+
+#[test]
+fn plateforme_suivante() {
+    let ouvertes: [&[usize]; 3] = [&[4, 1], &[7, 8, 9], &[2]];
+    assert_eq!(autre_section(&ouvertes, 1, true), Some(7));
+    assert_eq!(autre_section(&ouvertes, 2, true), Some(2), "déjà dans la dernière");
+    assert_eq!(autre_section(&ouvertes, 9, false), Some(7), "d'abord le début de la sienne");
+    assert_eq!(autre_section(&ouvertes, 7, false), Some(4));
+    assert_eq!(autre_section(&ouvertes, 5, true), None, "dans une section repliée");
 }

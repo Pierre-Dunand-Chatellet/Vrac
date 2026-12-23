@@ -1,17 +1,20 @@
 //! Les autres façons de montrer les jeux, au choix dans Réglages > Apparence :
 //! l'éventail et la scène (un jeu à la fois, en grand) et le collage (un mur d'images).
+//! La bibliothèque (liste à gauche) est dans `bibliotheque.rs`.
 use crate::*;
 
 pub(crate) const CLASSIQUE: usize = 0;
 pub(crate) const EVENTAIL: usize = 1;
 pub(crate) const SCENE: usize = 2;
 pub(crate) const COLLAGE: usize = 3;
+pub(crate) const BIBLIOTHEQUE: usize = 4;
 /// Numéros gardés dans state.json : ne jamais les changer.
-pub(crate) const DISPOSITIONS: [(&str, &str); 4] = [
+pub(crate) const DISPOSITIONS: [(&str, &str); 5] = [
     ("Classique", "Le dernier jeu en grand, puis toutes les pochettes en grille."),
     ("Éventail", "Tes jeux en main, comme des cartes. Molette ou flèches pour choisir."),
     ("Scène", "Des boîtiers en relief et leur reflet. Molette ou flèches pour choisir."),
     ("Collage", "Un mur d'images de tailles différentes, pour tout voir d'un coup."),
+    ("Bibliothèque", "Tous tes jeux dans une liste à gauche, par plateforme, et la page du jeu à droite."),
 ];
 
 const TRIS: [(usize, &str); 4] = [(2, "Temps de jeu"), (1, "Récents"), (0, "A–Z"), (3, "Taille")];
@@ -379,13 +382,14 @@ impl App {
             gradient(&p, egui::Rect::from_min_max(egui::pos2(full.min.x, haut), egui::pos2(full.max.x, haut + 0.13 * h)), Color32::TRANSPARENT, FOND.gamma_multiply(0.94), false);
             p.rect_filled(egui::Rect::from_min_max(egui::pos2(full.min.x, haut + 0.13 * h), full.max), 0.0, FOND.gamma_multiply(0.94));
             let boutons = 298.0;
-            let large = (full.width() - 2.0 * MARGE - boutons - 32.0 - if full.width() < 1250.0 { 220.0 } else { 0.0 }).max(160.0);
+            let coin = if full.width() < 1250.0 { 220.0 } else { 310.0 };
+            let large = (full.width() - 2.0 * MARGE - boutons - 32.0 - coin).max(160.0);
             let nom = one_line(&p, &g.name, FontId::new(30.0, titre()), Color32::WHITE, large);
             let info = one_line(&p, &info, FontId::proportional(15.0), DOUX, large);
             let texte = nom.size().x.max(info.size().x);
             let bloc = texte + 32.0 + boutons;
-            // En fenêtre étroite, on laisse la place aux deux boutons du coin.
-            let x = (full.center().x - bloc / 2.0).min(full.max.x - MARGE - 220.0 - bloc).max(full.min.x + MARGE);
+            // On laisse la place aux deux boutons du coin.
+            let x = (full.center().x - bloc / 2.0).min(full.max.x - MARGE - coin - bloc).max(full.min.x + MARGE);
             let y = full.max.y - (0.055 * h).max(20.0) - 60.0;
             p.galley(egui::pos2(x, y), nom, Color32::WHITE);
             p.galley(egui::pos2(x, y + 40.0), info, DOUX);
@@ -516,6 +520,29 @@ impl App {
         });
     }
 
+    /// Le tri, puis ce qu'on affiche. `tous` : le nom du premier choix.
+    pub(crate) fn menu_tri_filtre(&mut self, ui: &mut egui::Ui, tous: &str) -> bool {
+        let change = self.choix_tri(ui);
+        ui.separator();
+        ui.label(RichText::new("Afficher").color(DOUX));
+        let masques = !self.st.hidden.is_empty();
+        for (f, t) in [(Filter::All, tous), (Filter::Installed, "Installés"), (Filter::Distant, "À installer"), (Filter::Fav, "Favoris"), (Filter::Hidden, "Masqués")] {
+            if (f != Filter::Hidden || masques) && (f != Filter::Installed || !self.en_vitrine()) && ui.radio(self.filter == f && self.collection.is_none(), t).clicked() {
+                self.filter = f;
+                self.collection = None;
+                self.sel = None;
+            }
+        }
+        for nom in self.st.collections.iter().map(|c| c.nom.clone()).collect::<Vec<_>>() {
+            if ui.radio(self.collection.as_ref() == Some(&nom), &nom).clicked() {
+                self.collection = Some(nom);
+                self.filter = Filter::All;
+                self.sel = None;
+            }
+        }
+        change
+    }
+
     /// « Au hasard » et le menu de tri, dans un coin libre.
     fn outils_vitrine(&mut self, ui: &mut egui::Ui, full: egui::Rect, scene: bool, dirty: &mut bool, rescan: &mut bool) {
         let ctx = ui.ctx().clone();
@@ -527,24 +554,7 @@ impl App {
         let menu = icon_pill(&mut u, draw_tri, if court { "Trier" } else { "Trier et filtrer" });
         egui::Popup::menu(&menu).show(|ui| {
             ui.set_min_width(190.0);
-            *dirty |= self.choix_tri(ui);
-            ui.separator();
-            ui.label(RichText::new("Afficher").color(DOUX));
-            let masques = !self.st.hidden.is_empty();
-            for (f, t) in [(Filter::All, "Jeux installés"), (Filter::Distant, "À installer"), (Filter::Fav, "Favoris"), (Filter::Hidden, "Masqués")] {
-                if (f != Filter::Hidden || masques) && ui.radio(self.filter == f && self.collection.is_none(), t).clicked() {
-                    self.filter = f;
-                    self.collection = None;
-                    self.sel = None;
-                }
-            }
-            for nom in self.st.collections.iter().map(|c| c.nom.clone()).collect::<Vec<_>>() {
-                if ui.radio(self.collection.as_ref() == Some(&nom), &nom).clicked() {
-                    self.collection = Some(nom);
-                    self.filter = Filter::All;
-                    self.sel = None;
-                }
-            }
+            *dirty |= self.menu_tri_filtre(ui, "Jeux installés");
             ui.separator();
             if ui.button("Rescanner les bibliothèques (F5)").clicked() {
                 *rescan = true;
@@ -728,7 +738,7 @@ impl App {
         change
     }
 
-    /// Les quatre dispositions en miniature.
+    /// Les dispositions en miniature.
     pub(crate) fn choix_disposition(&mut self, ui: &mut egui::Ui, accent: Color32) -> bool {
         let mut change = false;
         ui.horizontal_wrapped(|ui| {
@@ -782,6 +792,15 @@ fn miniature(p: &egui::Painter, e: egui::Rect, n: usize, gris: Color32, accent: 
                     let (t, f) = place_scene(e.translate(Vec2::new(0.0, -BARRE_H + 14.0)), d);
                     dessine(t, &f);
                 }
+            }
+        }
+        BIBLIOTHEQUE => {
+            for k in 0..8 {
+                boite(8.0, 8.0 + k as f32 * 9.8, if k % 4 == 0 { 22.0 } else { 36.0 }, 6.0, if k == 2 { Color32::WHITE } else { gris });
+            }
+            boite(50.0, 8.0, 92.0, 48.0, accent);
+            for k in 0..4 {
+                boite(50.0 + k as f32 * 23.6, 61.0, 21.0, 23.0, gris);
             }
         }
         _ => {

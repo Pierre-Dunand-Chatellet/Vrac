@@ -164,7 +164,9 @@ impl App {
         if let Some((i, a)) = act {
             self.act(ctx, i, a);
         }
-        self.dessine_toast(ctx, ctx.input(|i| i.viewport_rect()), accent, time);
+        let ecran = ctx.input(|i| i.viewport_rect());
+        let s = (ecran.height() / 1080.0).min(ecran.width() / 1500.0).clamp(0.5, 3.0) * 1.35;
+        self.dessine_messages(ctx, egui::pos2(ecran.max.x - 60.0 * s, ecran.min.y + 100.0 * s), s, time);
         // L'heure du haut.
         ctx.request_repaint_after(std::time::Duration::from_secs(20));
         change
