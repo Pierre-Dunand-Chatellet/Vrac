@@ -18,7 +18,7 @@ impl App {
         let base = egui::Rect::from_min_size(rect.min, Vec2::new(w, cover_h));
         let fav = self.st.favs.contains(&g.id);
         let star_rect = egui::Rect::from_center_size(base.right_top() + Vec2::new(-18.0, 18.0), Vec2::splat(26.0));
-        let star = ui.interact(star_rect, egui::Id::unique(("star", &g.id)), Sense::click());
+        let star = ui.interact(star_rect, resp.id.with("etoile"), Sense::click());
         let over = resp.hovered() || star.hovered();
         let hover = fade(ui.ctx(), resp.id.with("survol"), over, 0.15);
         let star_h = fade(ui.ctx(), star.id.with("survol"), star.hovered(), 0.12);

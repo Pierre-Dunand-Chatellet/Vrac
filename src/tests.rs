@@ -524,12 +524,23 @@ fn croix_des_messages() {
 
 #[test]
 fn plateforme_suivante() {
-    let ouvertes: [&[usize]; 3] = [&[4, 1], &[7, 8, 9], &[2]];
-    assert_eq!(autre_section(&ouvertes, 1, true), Some(7));
-    assert_eq!(autre_section(&ouvertes, 2, true), Some(2), "déjà dans la dernière");
-    assert_eq!(autre_section(&ouvertes, 9, false), Some(7), "d'abord le début de la sienne");
-    assert_eq!(autre_section(&ouvertes, 7, false), Some(4));
-    assert_eq!(autre_section(&ouvertes, 5, true), None, "dans une section repliée");
+    // Le jeu 8 est un favori : il est en tête et dans sa plateforme.
+    let ordre = [(100, 4), (100, 8), (0, 7), (0, 8), (0, 9), (1, 2)];
+    assert_eq!(autre_section(&ordre, (100, 8), true), Some((0, 7)));
+    assert_eq!(autre_section(&ordre, (0, 8), true), Some((1, 2)), "depuis la plateforme, pas depuis les favoris");
+    assert_eq!(autre_section(&ordre, (1, 2), true), Some((1, 2)), "déjà dans la dernière");
+    assert_eq!(autre_section(&ordre, (0, 9), false), Some((0, 7)), "d'abord le début de la sienne");
+    assert_eq!(autre_section(&ordre, (0, 7), false), Some((100, 4)));
+    assert_eq!(autre_section(&ordre, (100, 4), false), Some((100, 4)));
+    assert_eq!(autre_section(&ordre, (5, 5), true), None, "dans une section repliée");
+}
+
+#[test]
+fn choix_garde_avec_les_favoris() {
+    assert_eq!(suit_favori(Some(7), 3, true), Some(8), "un favori de plus au-dessus");
+    assert_eq!(suit_favori(Some(7), 3, false), Some(6));
+    assert_eq!(suit_favori(Some(1), 3, true), Some(1));
+    assert_eq!(suit_favori(None, 3, true), None);
 }
 
 #[test]

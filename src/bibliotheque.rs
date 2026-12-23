@@ -13,11 +13,21 @@ pub(crate) struct Section {
     pub(crate) jeux: Vec<usize>,
 }
 
-/// La section du jeu `ici`, puis le premier jeu de la section d'avant ou d'après. Les sections repliées sont sautées.
-pub(crate) fn autre_section(ouvertes: &[&[usize]], ici: usize, apres: bool) -> Option<usize> {
-    let s = ouvertes.iter().position(|j| j.contains(&ici))?;
-    let s = if apres { (s + 1).min(ouvertes.len() - 1) } else if ouvertes[s][0] == ici { s.saturating_sub(1) } else { s };
-    Some(ouvertes[s][0])
+/// Une ligne de la liste : sa section et son jeu. Un favori a deux lignes, une dans chaque section.
+pub(crate) type Ligne = (usize, usize);
+
+/// Le premier jeu de la section d'avant ou d'après. Les sections repliées sont sautées.
+pub(crate) fn autre_section(ordre: &[Ligne], ici: Ligne, apres: bool) -> Option<Ligne> {
+    let debut = |n| ordre.iter().position(|l| l.0 == n);
+    let d = debut(ici.0)?;
+    let k = if apres {
+        ordre.iter().skip(d).position(|l| l.0 != ici.0).map_or(d, |k| d + k)
+    } else if ordre[d] == ici && d > 0 {
+        debut(ordre[d - 1].0)?
+    } else {
+        d
+    };
+    Some(ordre[k])
 }
 
 impl App {
@@ -31,9 +41,15 @@ impl App {
         if let Some(c) = &self.collection {
             return vec![Section { numero: RESULTATS, nom: c.clone(), jeux: liste }];
         }
-        let (favs, reste): (Vec<usize>, Vec<usize>) = liste.into_iter().partition(|&i| self.st.favs.contains(&self.games[i].id));
-        let mut v = vec![Section { numero: FAVORIS, nom: "Favoris".into(), jeux: favs }];
-        v.extend(self.st.plateformes.iter().map(|&n| Section { numero: n, nom: nom_plateforme(n).into(), jeux: reste.iter().copied().filter(|&i| self.games[i].group() == n).collect() }));
+        let jeux = |f: &dyn Fn(&Game) -> bool| liste.iter().copied().filter(|&i| f(&self.games[i])).collect::<Vec<_>>();
+        let mut v = vec![];
+        // Un raccourci en tête : les favoris restent aussi dans leur plateforme.
+        if self.filter != Filter::Hidden {
+            v.push(Section { numero: FAVORIS, nom: "Favoris".into(), jeux: jeux(&|g| self.st.favs.contains(&g.id)) });
+        }
+        if self.filter != Filter::Fav {
+            v.extend(self.st.plateformes.iter().map(|&n| Section { numero: n, nom: nom_plateforme(n).into(), jeux: jeux(&|g| g.group() == n) }));
+        }
         v.retain(|s| !s.jeux.is_empty());
         v
     }
@@ -53,11 +69,13 @@ impl App {
             self.choisi = Some(self.games[i].id.clone());
             self.sel_moved = true;
         }
-        let ouvertes: Vec<&[usize]> = sections.iter().filter(|s| !self.st.plis.contains(&s.numero)).map(|s| s.jeux.as_slice()).collect();
-        let ordre: Vec<usize> = ouvertes.concat();
+        let ordre: Vec<Ligne> = sections.iter().filter(|s| !self.st.plis.contains(&s.numero)).flat_map(|s| s.jeux.iter().map(|&i| (s.numero, i))).collect();
+        // La ligne choisie ; à défaut, la première qui montre ce jeu.
+        let mut ligne = ici.and_then(|i| ordre.iter().copied().find(|&l| Some(l.0) == self.section && l.1 == i).or_else(|| ordre.iter().copied().find(|l| l.1 == i)));
         if let (true, Some(i)) = (clavier, ici) {
             use egui::Key;
-            let k = ordre.iter().position(|&j| j == i);
+            let k = ordre.iter().position(|&l| Some(l) == ligne);
+            let voisine = |apres| ligne.and_then(|l| autre_section(&ordre, l, apres)).unwrap_or_else(|| ordre[0]);
             let appui = |k| ctx.input(|i| i.key_pressed(k));
             let texte = ctx.memory(|m| m.focused().is_some());
             let saut = self.saut.take();
@@ -68,15 +86,15 @@ impl App {
             } else if appui(Key::ArrowUp) {
                 Some(ordre[k.map_or(0, |k| k.saturating_sub(1))])
             } else if saut == Some(true) || !texte && appui(Key::ArrowRight) {
-                Some(autre_section(&ouvertes, i, true).unwrap_or(ordre[0]))
+                Some(voisine(true))
             } else if saut == Some(false) || !texte && appui(Key::ArrowLeft) {
-                Some(autre_section(&ouvertes, i, false).unwrap_or(ordre[0]))
+                Some(voisine(false))
             } else {
                 None
             };
-            if vers.is_some() {
-                ici = vers;
-                self.choisis(vers.unwrap(), time);
+            if let Some((s, j)) = vers {
+                (ligne, ici, self.section) = (vers, Some(j), Some(s));
+                self.choisis(j, time);
                 self.sel_moved = true;
             } else if appui(Key::Enter) && (!texte || recherche) {
                 act = Some((i, Act::Play));
@@ -117,8 +135,9 @@ impl App {
                     continue;
                 }
                 for &i in &s.jeux {
-                    let (resp, a) = self.ligne_jeu(ui, i, ici == Some(i), accent, time);
+                    let (resp, a) = self.ligne_jeu(ui, i, ligne == Some((s.numero, i)), accent, time);
                     if resp.clicked() && !self.popup_at_press {
+                        self.section = Some(s.numero);
                         self.choisis(i, time);
                         ctx.request_repaint();
                     }
@@ -165,8 +184,10 @@ impl App {
 
     /// Ouvre la section d'un jeu choisi ailleurs que dans la liste.
     pub(crate) fn deplie(&mut self, i: usize) {
-        let numero = if self.st.favs.contains(&self.games[i].id) { FAVORIS } else { self.games[i].group() };
+        let en_favoris = self.st.favs.contains(&self.games[i].id) && self.filter != Filter::Hidden && (self.filter == Filter::Fav || !self.st.plis.contains(&FAVORIS));
+        let numero = if en_favoris { FAVORIS } else { self.games[i].group() };
         self.st.plis.remove(&numero);
+        self.section = Some(numero);
         self.sel_moved = true;
     }
 

@@ -30,6 +30,8 @@ pub(crate) struct App {
     pub(crate) numero: u64,
     /// Le jeu ouvert dans la disposition « Bibliothèque ».
     pub(crate) choisi: Option<String>,
+    /// La section où il a été choisi : un favori est aussi dans sa plateforme.
+    pub(crate) section: Option<usize>,
     /// LB ou RB : la plateforme d'avant ou d'après dans la liste.
     pub(crate) saut: Option<bool>,
     /// Onglet ouvert dans les Réglages.
@@ -95,6 +97,11 @@ pub(crate) struct App {
     #[cfg(feature = "essais")]
     pub(crate) essais: essais::Essais,
 }
+/// La carte choisie au clavier reste la même quand la rangée des favoris, au-dessus, gagne ou perd un jeu.
+pub(crate) fn suit_favori(sel: Option<usize>, favoris: usize, ajoute: bool) -> Option<usize> {
+    sel.map(|s| if s < favoris { s } else if ajoute { s + 1 } else { s.saturating_sub(1) })
+}
+
 impl App {
     pub(crate) fn new(cc: &eframe::CreationContext<'_>, deja_installe: bool) -> Self {
         {
@@ -193,6 +200,7 @@ impl App {
             messages: vec![],
             numero: 0,
             choisi: None,
+            section: None,
             saut: None,
             reglages: 0,
             persona,
@@ -853,6 +861,7 @@ impl eframe::App for App {
         });
         self.candidats = idx.iter().filter(|&&i| self.games[i].installed).map(|&i| self.games[i].id.clone()).collect();
         let mut blocks: Vec<(String, Vec<usize>)> = vec![];
+        let mut en_favoris = None;
         if !q.is_empty() {
             if !idx.is_empty() {
                 blocks.push(("Résultats".into(), idx.clone()));
@@ -863,7 +872,9 @@ impl eframe::App for App {
             }
         } else {
             let en_tete = dispo == CLASSIQUE && matches!(self.filter, Filter::All | Filter::Installed);
-            let (favs, reste): (Vec<usize>, Vec<usize>) = idx.iter().copied().partition(|&i| en_tete && self.st.favs.contains(&self.games[i].id));
+            // Un raccourci en tête : les favoris restent aussi dans leur plateforme.
+            let favs: Vec<usize> = idx.iter().copied().filter(|&i| en_tete && self.st.favs.contains(&self.games[i].id)).collect();
+            en_favoris = en_tete.then_some(favs.len());
             if !favs.is_empty() {
                 blocks.push(("Favoris".into(), favs));
             }
@@ -871,7 +882,7 @@ impl eframe::App for App {
             let groupes: Vec<Option<usize>> = if par_plateforme { self.st.plateformes.iter().map(|&n| Some(n)).collect() } else { vec![None] };
             for grp in groupes {
                 for (inst, what) in [(true, "Installés"), (false, "À installer")] {
-                    let list: Vec<usize> = reste.iter().copied().filter(|&i| grp.is_none_or(|n| self.games[i].group() == n) && self.games[i].installed == inst).collect();
+                    let list: Vec<usize> = idx.iter().copied().filter(|&i| grp.is_none_or(|n| self.games[i].group() == n) && self.games[i].installed == inst).collect();
                     if !list.is_empty() {
                         blocks.push((grp.map_or(what.to_string(), |n| format!("{} · {}", nom_plateforme(n), what.to_lowercase())), list));
                     }
@@ -1241,6 +1252,10 @@ impl eframe::App for App {
                 act = Some((i, Act::Play));
             }
             if let Some((i, a)) = act {
+                if let (Act::Fav, Some(n), true) = (a, en_favoris, page == PAGE_JEUX) {
+                    self.sel = suit_favori(self.sel, n, !self.st.favs.contains(&self.games[i].id));
+                    self.sel_moved |= pad_fav;
+                }
                 self.act(ctx, i, a);
             }
         });
