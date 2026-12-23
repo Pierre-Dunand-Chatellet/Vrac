@@ -11,9 +11,9 @@ import -window root "$1-steam.png"
 xdotool mousemove --window "$fen" $((WIDTH - 110)) 38 click 1; sleep 2
 import -window root "$1-amis.png"
 xdotool key Escape; sleep 1
-xdotool mousemove --window "$fen" 32 148 click 1; sleep 3
+xdotool mousemove --window "$fen" 92 38 click 1; sleep 3
 import -window root "$1-profil.png"
-xdotool mousemove --window "$fen" 32 96 click 1; sleep 2
+xdotool mousemove --window "$fen" 45 38 click 1; sleep 2
 xdotool windowfocus "$fen" 2>/dev/null || true
 sleep 1
 xdotool type --delay 150 ka; sleep 3

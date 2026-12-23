@@ -94,6 +94,19 @@ jobs:
           $v = 1; [W.Spi]::Lire(0x1042, 0, [ref]$v, 0) | Out-Null
           Write-Host "Effets d'animation de Windows après : $v"
           [W.Spi]::Ecrire(0x1043, 0, [IntPtr]1, 2) | Out-Null
+      - name: Les cinq dispositions s'ouvrent
+        shell: pwsh
+        env:
+          GALLIUM_DRIVER: llvmpipe
+        run: |
+          $conf = Join-Path $env:APPDATA "Vrac\state.json"
+          foreach ($d in 0..4) {
+            $s = Get-Content $conf -Raw | ConvertFrom-Json
+            $s | Add-Member -Force -NotePropertyName page -NotePropertyValue 0
+            $s | Add-Member -Force -NotePropertyName disposition -NotePropertyValue $d
+            $s | ConvertTo-Json -Depth 6 | Set-Content -Encoding utf8NoBOM $conf
+            ./ci/capture_windows.ps1 -Exe (Join-Path $env:RUNNER_TEMP "app\vrac.exe") -Sortie (Join-Path $env:GITHUB_WORKSPACE "captures") -Seule "windows-disposition-$d.png"
+          }
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         if: always()
         with:

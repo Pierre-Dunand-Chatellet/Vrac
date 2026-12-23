@@ -111,25 +111,23 @@ $ff = Start-Process ffmpeg -PassThru -NoNewWindow -RedirectStandardError (Join-P
     "-i", "desktop", "-t", "52", "-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-pix_fmt", "yuv420p", $video)
 Pause 1.5
 
-$hh = [Math]::Min(470, [Math]::Max(320, [int](0.65 * $H))); $haut = 38; $jy = $hh - 67; $py = $hh + 34; $c = [int](($py + 73 + $H) / 2)
-Va 171 $jy 0.6; Pause 0.6
-Bas; Pause 0.35; Va 171 ($jy - 80) 0.2; Haut; Pause 0.6
-Clic 326 $jy 0.9
-Clic 130 $haut 1.0; Clic 230 $haut 1.0; Clic 317 $haut 1.0
-foreach ($x in 199, 421, 643, 865) { Va $x $c 0.3; Pause 0.45 }
-Clic 469 $py 0.8; Clic 549 $py 0.8; Clic 356 $py 0.8
-Clic 729 $py 1.0; Clic 825 101 0.9; Clic 643 101 1.2
+$hh = [Math]::Min(470, [Math]::Max(320, [int](0.65 * $H))); $haut = 38; $jy = $hh - 67; $c = [int](($hh + 107 + $H) / 2)
+Va 107 $jy 0.6; Pause 0.6
+Bas; Pause 0.35; Va 107 ($jy - 80) 0.2; Haut; Pause 0.6
+Clic 262 $jy 0.9
+# Les onglets : Steam, Autres, Tout.
+Clic 257 $haut 1.0; Clic 325 $haut 1.0; Clic 390 $haut 1.0
+foreach ($x in 119, 309, 499, 689, 879) { Va $x $c 0.3; Pause 0.45 }
 # Les avatars des amis sont à gauche des boutons ─ ☐ ✕ (130 px).
 Clic ($W - 240) $haut 1.0
 Photo "windows-amis.png"
 foreach ($y in 110, 160, 210, 260) { Va ($W - 325) $y 0.25; Pause 0.35 }
 Clic 500 300 0.8
-Clic 31 148 1.2
+Clic 92 $haut 1.2
 Photo "windows-profil.png"
-Clic 31 ($H - 37) 1.2
+Clic 137 $haut 1.2
 Photo "windows-reglages.png"
-Clic 31 96 1.2
-Clic 31 200 1.5
+Clic 45 $haut 1.5
 Va 500 300 0.5; Pause 0.6
 [System.Windows.Forms.SendKeys]::SendWait("st"); Pause 1.0
 Photo "windows-recherche.png"
