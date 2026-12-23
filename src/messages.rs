@@ -65,6 +65,17 @@ pub(crate) fn range_message(pile: &mut Vec<Message>, m: Message) {
     }
 }
 
+/// Quand la carte s'en va : la croix passe avant tout ; sinon elle reste tant que la souris est dessus.
+pub(crate) fn fin_message(fin: f64, time: f64, fermee: bool, dessus: bool) -> f64 {
+    if fermee {
+        fin.min(time + SORTIE)
+    } else if dessus && fin - time > SORTIE {
+        fin.max(time + 2.0)
+    } else {
+        fin
+    }
+}
+
 pub(crate) fn signe_alerte(p: &egui::Painter, c: egui::Pos2, col: Color32) {
     p.rect_filled(egui::Rect::from_center_size(c + Vec2::new(0.0, -4.0), Vec2::new(4.0, 15.0)), 2.0, col);
     p.circle_filled(c + Vec2::new(0.0, 9.0), 2.6, col);
@@ -161,15 +172,13 @@ impl App {
                 ui.multiply_opacity(entree.min(sortie));
                 let (r, resp) = ui.allocate_exact_size(r.size(), Sense::click());
                 resp.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Label, true, format!("{}. {}", m.titre, m.texte)));
-                if self.carte_message(ui, r, &m, s, deux, time, &mut geste) {
-                    self.messages[k].fin = time + SORTIE;
-                }
+                self.carte_message(ui, r, &m, s, deux, time, &mut geste)
             });
-            // Sous la souris, le message reste.
-            if ctx.input(|i| i.pointer.hover_pos()).is_some_and(|q| zone.response.rect.contains(q)) && reste > SORTIE {
-                self.messages[k].fin = fin.max(time + 2.0);
-            }
-            if fin.is_finite() {
+            let dessus = ctx.input(|i| i.pointer.hover_pos()).is_some_and(|q| zone.response.rect.contains(q));
+            self.messages[k].fin = fin_message(fin, time, zone.inner, dessus);
+            if zone.inner {
+                ctx.request_repaint();
+            } else if fin.is_finite() {
                 ctx.request_repaint_after(std::time::Duration::from_secs_f64((reste - SORTIE).max(0.0)));
             }
             y += h + 10.0 * s;

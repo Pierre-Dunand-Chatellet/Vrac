@@ -513,6 +513,16 @@ fn messages_ranges() {
 }
 
 #[test]
+fn croix_des_messages() {
+    let parti = |fin: f64| fin < 11.0;
+    assert!(parti(fin_message(f64::INFINITY, 10.0, true, true)), "la croix ferme, même avec la souris dessus et sans limite de temps");
+    assert!(parti(fin_message(14.0, 10.0, true, true)));
+    assert_eq!(fin_message(10.5, 10.0, false, true), 12.0, "sous la souris, la carte reste");
+    assert_eq!(fin_message(10.1, 10.0, false, true), 10.1, "déjà en train de partir");
+    assert_eq!(fin_message(14.0, 10.0, false, false), 14.0);
+}
+
+#[test]
 fn plateforme_suivante() {
     let ouvertes: [&[usize]; 3] = [&[4, 1], &[7, 8, 9], &[2]];
     assert_eq!(autre_section(&ouvertes, 1, true), Some(7));
