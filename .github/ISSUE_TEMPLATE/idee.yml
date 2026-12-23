@@ -1,0 +1,11 @@
+name: Idea / Idée
+description: Something you would like in Vrac. Quelque chose que tu aimerais dans Vrac.
+labels: [enhancement]
+body:
+  - type: textarea
+    id: idee
+    attributes:
+      label: Your idea / Ton idée
+      description: What would it help you do? À quoi ça te servirait ?
+    validations:
+      required: true

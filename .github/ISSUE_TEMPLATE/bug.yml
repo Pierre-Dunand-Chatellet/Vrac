@@ -1,0 +1,36 @@
+name: Bug / Problème
+description: Something does not work. Quelque chose ne marche pas.
+labels: [bug]
+body:
+  - type: textarea
+    id: probleme
+    attributes:
+      label: What happens? / Que se passe-t-il ?
+      description: What you did, what you expected, what you saw. Ce que tu as fait, ce que tu attendais, ce que tu as vu.
+    validations:
+      required: true
+  - type: dropdown
+    id: systeme
+    attributes:
+      label: System / Système
+      options: [Windows 11, Windows 10, Linux, macOS]
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Vrac version / Version de Vrac
+      description: "Réglages > Général"
+      placeholder: 2.4.1
+    validations:
+      required: true
+  - type: input
+    id: boutique
+    attributes:
+      label: Store / Boutique
+      placeholder: Steam, Epic Games, GOG…
+  - type: textarea
+    id: images
+    attributes:
+      label: Screenshots / Captures
+      description: Hide your friends' names and never paste your Steam API key. Cache le nom de tes amis et ne colle jamais ta clé d'API Steam.

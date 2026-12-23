@@ -8,7 +8,7 @@
 
 ## What Vrac is
 
-Vrac is a small game launcher written in Rust for Windows, Linux and macOS. It reads the local files of Steam, Epic Games, GOG, EA, Ubisoft Connect, Battle.net, Xbox and Amazon Games, shows every game in one window, and asks the original store to start the one you pick. It never uses store passwords or login tokens. See the [README](README.md) (in French) for the full description and screenshots.
+Vrac is a small game launcher written in Rust for Windows, Linux and macOS. It reads the local files of Steam, Epic Games, GOG, EA, Ubisoft Connect, Battle.net, Xbox and Amazon Games, shows every game in one window, and asks the original store to start the one you pick. It never uses store passwords or login tokens. See the [README](README.md) for the full description and screenshots.
 
 ## Team roles
 
