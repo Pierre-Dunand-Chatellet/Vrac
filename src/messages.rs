@@ -132,8 +132,8 @@ impl App {
     }
 
     pub(crate) fn annonce_version(&mut self, v: String) {
-        let m = Message::new(Image::Signe(draw_download_plein, Color32::WHITE), lf!("Vrac {v} est disponible", "Vrac {v} is available"), lf!("Tu as la {}. {}", "You have {}. {}", env!("CARGO_PKG_VERSION"), if POSSIBLE { ln("Vrac se relance tout seul.", "Vrac restarts by itself.") } else { ln("Tes réglages sont gardés.", "Your settings are kept.") }));
-        self.annonce(Message { duree: f64::INFINITY, ..m }.bouton(if POSSIBLE { ln("Mettre à jour", "Update") } else { ln("Télécharger", "Download") }, Geste::Installer(v.clone())).bouton(ln("Plus tard", "Later"), Geste::PlusTard(v)));
+        let m = Message::new(Image::Signe(draw_download_plein, Color32::WHITE), lf!("Vrac {v} est disponible", "Vrac {v} is available"), lf!("Tu as la {}. {}", "You have {}. {}", env!("CARGO_PKG_VERSION"), if possible() { ln("Vrac se relance tout seul.", "Vrac restarts by itself.") } else { ln("Tes réglages sont gardés.", "Your settings are kept.") }));
+        self.annonce(Message { duree: f64::INFINITY, ..m }.bouton(if possible() { ln("Mettre à jour", "Update") } else { ln("Télécharger", "Download") }, Geste::Installer(v.clone())).bouton(ln("Plus tard", "Later"), Geste::PlusTard(v)));
     }
 
     /// `ancre` : le coin haut droit de la pile. `s` : l'échelle, plus grande sur une télé.

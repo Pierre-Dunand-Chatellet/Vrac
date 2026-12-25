@@ -182,7 +182,7 @@ impl App {
         let friends_gen = Arc::new(AtomicUsize::new(0));
         let friends_rx = spawn_friends(cc.egui_ctx.clone(), api_key.clone(), st.amis_statut, friends_gen.clone());
         let key_edit = api_key.clone();
-        let version_rx = st.nouvelle_version.then(|| spawn_version(cc.egui_ctx.clone()));
+        let version_rx = (st.nouvelle_version && plat::paquet().is_none()).then(|| spawn_version(cc.egui_ctx.clone()));
         let mut app = App {
             games,
             tex: HashMap::new(),
@@ -698,7 +698,7 @@ impl eframe::App for App {
         if let Some(v) = self.version_rx.as_ref().and_then(|r| r.try_recv().ok()) {
             self.version = Some(v).filter(|v| *v != self.st.version_ignoree);
             if let Some(v) = self.version.clone() {
-                if self.st.maj_auto && POSSIBLE {
+                if self.st.maj_auto && possible() {
                     self.mets_a_jour(ctx, v, true);
                 } else {
                     self.annonce_version(v);

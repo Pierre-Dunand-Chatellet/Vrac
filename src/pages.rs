@@ -422,8 +422,10 @@ impl App {
 
             title(ui, ln("Mises à jour", "Updates"));
             *dirty |= ui.checkbox(&mut self.st.maj_annonce, ln("Prévenir quand un jeu a été mis à jour ou attend une mise à jour", "Tell me when a game was updated or is waiting for an update")).changed();
-            *dirty |= ui.checkbox(&mut self.st.nouvelle_version, ln("Chercher une nouvelle version de Vrac au démarrage", "Look for a new version of Vrac at startup")).changed();
-            if POSSIBLE {
+            if plat::paquet().is_none() {
+                *dirty |= ui.checkbox(&mut self.st.nouvelle_version, ln("Chercher une nouvelle version de Vrac au démarrage", "Look for a new version of Vrac at startup")).changed();
+            }
+            if possible() {
                 *dirty |= ui.add_enabled(self.st.nouvelle_version, egui::Checkbox::new(&mut self.st.maj_auto, ln("L'installer toute seule, pour le prochain lancement", "Install it automatically, for the next start"))).changed();
             }
             if let Some(v) = self.version.clone().filter(|_| self.maj.is_none()) {

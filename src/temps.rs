@@ -126,7 +126,11 @@ pub(crate) fn suis(g: &Game) {
         return;
     }
     if let (Some(c), Ok(moi)) = (cible(g), std::env::current_exe()) {
-        let _ = plat::quiet(Command::new(moi).arg("--suivi").arg(&g.id).arg(c)).spawn();
+        let mut copie = Command::new(moi);
+        if let Some(p) = plat::paquet() {
+            copie.env(plat::PAQUET, p);
+        }
+        let _ = plat::quiet(copie.arg("--suivi").arg(&g.id).arg(c)).spawn();
     }
 }
 
