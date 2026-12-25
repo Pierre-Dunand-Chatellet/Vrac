@@ -1,10 +1,8 @@
 # Code signing policy
 
-*En français : comment le programme Windows est signé, par qui, et comment le vérifier.*
+*En français : les versions de Vrac ne sont pas signées pour l’instant. Cette page dit comment vérifier ton téléchargement, et qui fait Vrac.*
 
-**Status: not signed yet.** Vrac is applying to the SignPath Foundation program for open source projects. No release published so far is signed. Once the application is accepted, Windows releases will be signed as follows:
-
-> Free code signing provided by [SignPath.io](https://about.signpath.io/), certificate by [SignPath Foundation](https://signpath.org/).
+**Status: not signed.** Releases of Vrac are not signed for now, so Windows may show a warning the first time you open it: choose **More info**, then **Run anyway**. Only download Vrac from the [releases page](https://github.com/Pierre-Dunand-Chatellet/Vrac/releases) of this repository.
 
 ## What Vrac is
 
@@ -13,23 +11,18 @@ Vrac is a small game launcher written in Rust for Windows, Linux and macOS. It r
 ## Team roles
 
 - Author, committer and reviewer: [Pierre Dunand-Chatellet](https://github.com/Pierre-Dunand-Chatellet)
-- Approver: [Pierre Dunand-Chatellet](https://github.com/Pierre-Dunand-Chatellet)
 
-The code is written with the help of an AI assistant (Claude). Changes proposed by anyone else are reviewed before they are merged. Every signing request is approved by hand.
+The code is written with the help of an AI assistant (Claude). Changes proposed by anyone else are reviewed before they are merged.
 
-## What gets signed
+## Check your download
 
-- Only `Vrac.exe`, inside `Vrac-windows.zip`.
-- It is built from this repository, on GitHub-hosted machines, by [`.github/workflows/signer.yml`](.github/workflows/signer.yml).
-- Its product name is `Vrac` and its product version is the one in `Cargo.toml`.
-
-## Check a signature
-
-Right-click `Vrac.exe` > Properties > Digital Signatures, or in PowerShell:
+GitHub shows a SHA-256 digest next to each file of a release. In PowerShell, this command must give the same value:
 
 ```powershell
-Get-AuthenticodeSignature .\Vrac.exe | Format-List Status, SignerCertificate
+Get-FileHash .\Vrac-windows.zip -Algorithm SHA256
 ```
+
+You can also [build Vrac yourself](README.md#build-it) from the source code.
 
 ## Privacy
 
@@ -37,4 +30,4 @@ See the [privacy policy](PRIVACY.md).
 
 ## Report a problem
 
-Open an [issue](https://github.com/Pierre-Dunand-Chatellet/Vrac/issues). To report misuse of a SignPath Foundation certificate, write to support@signpath.io.
+Open an [issue](https://github.com/Pierre-Dunand-Chatellet/Vrac/issues).

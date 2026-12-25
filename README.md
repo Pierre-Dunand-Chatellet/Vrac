@@ -33,7 +33,7 @@ The picture above is the Classic layout. Four more are one click away in the set
 
 | System | What to expect |
 |---|---|
-| Windows 10 or 11 | The program is not signed yet, so Windows may show a warning: choose **More info**, then **Run anyway**. |
+| Windows 10 or 11 | The program is not signed, so Windows may show a warning: choose **More info**, then **Run anyway**. |
 | Linux x86_64 | Run `./Vrac`, or `./installer.sh` to add it to your applications menu. |
 | macOS 11 or later | Not signed by Apple: right-click Vrac, **Open**, then **Open** again, once. |
 
@@ -41,7 +41,7 @@ The Linux and macOS versions have only been opened on GitHub’s test machines s
 
 ## Privacy and signing
 
-Vrac has no ads and no analytics, and sends me nothing. The [privacy policy](PRIVACY.md) lists every server it contacts. Current releases are not signed. Vrac is applying to [SignPath Foundation](https://signpath.org/), which provides free code signing for open source projects through [SignPath.io](https://about.signpath.io/). The [code signing policy](CODE_SIGNING_POLICY.md) says how Windows releases will be signed if the application is accepted.
+Vrac has no ads and no analytics, and sends me nothing. The [privacy policy](PRIVACY.md) lists every server it contacts. Releases are not signed for now: the [code signing page](CODE_SIGNING_POLICY.md) says how to check your download.
 
 ## Build it
 
