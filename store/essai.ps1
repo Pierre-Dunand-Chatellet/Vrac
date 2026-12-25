@@ -42,9 +42,10 @@ $avant = (Get-FileHash "$zip\state.json").Hash
 
 # Un faux Steam avec un vrai numéro de jeu : sa pochette doit se télécharger.
 $steam = Join-Path $t "SteamStore"
-New-Item -ItemType Directory -Force "$steam\steamapps\common\Portal", "$steam\config" | Out-Null
-'"libraryfolders" { "0" { "path" "' + $steam.Replace("\", "\\") + '" } }' | Set-Content "$steam\steamapps\libraryfolders.vdf"
-'"AppState" { "appid" "400" "name" "Portal" "StateFlags" "4" "installdir" "Portal" }' | Set-Content "$steam\steamapps\appmanifest_400.acf"
+$faux = Join-Path $t "faux_steam_store.py"
+(Get-Content -Raw "$PSScriptRoot/../ci/faux_steam.py").Replace("99000001", "400") | Set-Content -Encoding utf8NoBOM $faux
+python $faux $steam (Join-Path $t "pochettes-ignorees")
+if ($LASTEXITCODE) { throw "faux Steam raté" }
 reg add "HKCU\Software\Valve\Steam" /v SteamPath /t REG_SZ /d $steam /f | Out-Null
 
 # Même paquet que celui du Store, avec un OpenGL logiciel et une signature d'essai.
@@ -109,11 +110,11 @@ Verifie "il vient bien du paquet : $($v.Path)" $v.Path.StartsWith($p.InstallLoca
 
 $base = Join-Path $env:LOCALAPPDATA "Packages\$($p.PackageFamilyName)"
 Verifie "réglages du zip repris" (Attends 5 { (Get-Content -Raw "$base\LocalState\Vrac\state.json" -ErrorAction SilentlyContinue) -match "MonJeu" })
-Verifie "pochette de Steam téléchargée" (Attends 25 { [bool](Get-ChildItem "$base\LocalCache\Vrac\covers" -ErrorAction SilentlyContinue | Where-Object { $_.Length -gt 1000 -and $_.Extension -ne ".tmp" }) })
+Verifie "pochette de Steam téléchargée" (Attends 25 { [bool](Get-ChildItem "$base\LocalCache\Vrac\covers" -ErrorAction SilentlyContinue | Where-Object { $_.Name -match "400" -and $_.Length -gt 1000 }) })
 Get-ChildItem -Recurse $base -File | ForEach-Object { Write-Host "       $($_.FullName.Substring($base.Length)) $($_.Length)" }
 Photo "store-jeux.png"
 
-Clic 107 375
+Clic 107 472
 $reel = "$env:APPDATA\MonJeuEssai\sauvegarde.txt", "$env:LOCALAPPDATA\MonJeuEssai\sauvegarde.txt"
 Verifie "le jeu s'ouvre et sauvegarde dans le vrai AppData" (Attends 15 { (Test-Path $reel[0]) -and (Test-Path $reel[1]) })
 $detourne = Get-ChildItem -Recurse $base -Filter sauvegarde.txt -ErrorAction SilentlyContinue
@@ -124,7 +125,7 @@ Photo "store-lancement.png"
 Verifie "temps de jeu compté" (Attends 60 { [bool](Get-ChildItem "$base\LocalState\Vrac\temps\*.json" -ErrorAction SilentlyContinue) })
 Get-Content "$base\LocalState\Vrac\temps\*.json" -ErrorAction SilentlyContinue | Write-Host
 
-Clic 137 38; Start-Sleep 3; Photo "store-reglages.png"
+Clic 137 38; Start-Sleep 3; Clic 290 102; Start-Sleep 2; Photo "store-reglages.png"
 Verifie "Vrac tourne toujours" (-not $v.HasExited)
 Verifie "réglages de la version en zip intacts" ((Get-FileHash "$zip\state.json").Hash -eq $avant)
 Get-Process Vrac -ErrorAction SilentlyContinue | Where-Object { $_.Path -like "$($p.InstallLocation)*" } | Stop-Process
