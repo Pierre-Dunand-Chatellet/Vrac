@@ -36,11 +36,27 @@ jobs:
           name: Vrac-msix
           path: sortie/
           if-no-files-found: error
-      - name: L'installer et l'essayer
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: programme
+          path: verifie/Vrac.exe
+          retention-days: 7
+  # À part : après un raté, « Re-run failed jobs » ne recompile pas.
+  essai:
+    needs: paquet
+    runs-on: windows-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - name: Installer le paquet et essayer Vrac
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          gh run download ${{ github.run_id }} --name programme --dir verifie
           gh release download --repo pal1000/mesa-dist-win --pattern "mesa3d-*-release-msvc.7z" --dir $env:RUNNER_TEMP
           $archive = Get-ChildItem $env:RUNNER_TEMP -Filter "mesa3d-*-release-msvc.7z" | Select-Object -First 1
           7z x $archive.FullName "-o$env:RUNNER_TEMP\mesa" | Out-Null

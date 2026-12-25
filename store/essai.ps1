@@ -82,10 +82,27 @@ function Clic([int]$x, [int]$y) {
   [U]::SetCursorPos($x - 5, $y) | Out-Null; Start-Sleep -Milliseconds 200; [U]::SetCursorPos($x, $y) | Out-Null; Start-Sleep -Milliseconds 300
   [U]::mouse_event(2, 0, 0, 0, [UIntPtr]::Zero); Start-Sleep -Milliseconds 80; [U]::mouse_event(4, 0, 0, 0, [UIntPtr]::Zero)
 }
-explorer.exe "shell:AppsFolder\$($p.PackageFamilyName)!Vrac"
+# Le même appel que le menu Démarrer, mais qui rend le numéro du programme ou l'erreur de Windows.
+[Environment]::SetEnvironmentVariable("GALLIUM_DRIVER", "llvmpipe", "User")
+Add-Type @"
+using System; using System.Runtime.InteropServices;
+[ComImport, Guid("2e941141-7f97-4756-ba1d-9decde894a3d"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+interface IActive { [PreserveSig] int ActivateApplication([MarshalAs(UnmanagedType.LPWStr)] string id, [MarshalAs(UnmanagedType.LPWStr)] string args, int options, out uint pid); }
+[ComImport, Guid("45BA127D-10A8-46EA-8AB7-56EA9078943C")] class Active {}
+public static class Lance { public static string App(string id) { uint pid; int r = ((IActive)new Active()).ActivateApplication(id, null, 0, out pid); return "resultat 0x" + r.ToString("x8") + ", programme " + pid; } }
+"@
+$depart = Get-Date
+Write-Host "       $([Lance]::App("$($p.PackageFamilyName)!Vrac"))"
 $ouvert = Attends 45 { $script:v = Get-Process Vrac -ErrorAction SilentlyContinue | Where-Object MainWindowTitle -eq "Vrac" | Select-Object -First 1; [bool]$script:v }
 Verifie "Vrac s'ouvre depuis le menu Démarrer" $ouvert
-if (-not $ouvert) { Get-Process | Where-Object MainWindowTitle | Format-Table Name, MainWindowTitle; exit 1 }
+if (-not $ouvert) {
+  Get-Process Vrac -ErrorAction SilentlyContinue | Format-List Id, Path, MainWindowTitle, SessionId | Out-String | Write-Host
+  foreach ($j in "Application", "Microsoft-Windows-AppModel-Runtime/Admin", "Microsoft-Windows-TWinUI/Operational") {
+    Get-WinEvent -FilterHashtable @{ LogName = $j; StartTime = $depart } -ErrorAction SilentlyContinue | Select-Object -First 8 | ForEach-Object { Write-Host "[$j] $($_.Id) $($_.Message)" }
+  }
+  Photo "store-echec.png"
+  exit 1
+}
 Verifie "il vient bien du paquet : $($v.Path)" $v.Path.StartsWith($p.InstallLocation, "OrdinalIgnoreCase")
 [U]::SetWindowPos($v.MainWindowHandle, [IntPtr](-1), 0, 0, 0, 0, 0x0001) | Out-Null
 [U]::SetForegroundWindow($v.MainWindowHandle) | Out-Null
