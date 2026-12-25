@@ -15,7 +15,9 @@ Vrac contacte ces serveurs, qui voient ton adresse IP comme pour n'importe quel 
 
 La clé d'API Steam est facultative. Elle est gardée dans le Gestionnaire d'identification de Windows, le trousseau de macOS ou celui du bureau Linux ; si aucun n'est disponible, elle est écrite en clair dans `state.json`, et les Réglages le disent.
 
-Pour tout enlever sous Windows : supprime `Vrac.exe`, `%APPDATA%\Vrac` et `%LOCALAPPDATA%\Vrac`, puis la clé « Vrac/steam-api-key » du Gestionnaire d'identification si tu en avais mis une.
+Avec la version du Microsoft Store, Vrac ne contacte pas GitHub : c'est le Store qui le met à jour.
+
+Pour tout enlever sous Windows : désinstalle la version du Store, ou, pour la version en zip, supprime `Vrac.exe`, `%APPDATA%\Vrac` et `%LOCALAPPDATA%\Vrac`, puis dans les deux cas la clé « Vrac/steam-api-key » du Gestionnaire d'identification si tu en avais mis une.
 
 Règles de ces services : [GitHub](https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement), [Steam](https://store.steampowered.com/privacy_agreement/), [Epic Games](https://www.epicgames.com/site/privacypolicy), [GOG](https://support.gog.com/hc/articles/212632109), [Microsoft](https://privacy.microsoft.com/privacystatement).
 
@@ -34,6 +36,8 @@ Vrac contacts these servers, which see your IP address as any website would:
 
 The Steam API key is optional. It is kept in the Windows Credential Manager, the macOS keychain or the Linux desktop keyring. If none is available it is stored in plain text in `state.json`, and the Settings page says so.
 
-To remove everything on Windows: delete `Vrac.exe`, `%APPDATA%\Vrac` and `%LOCALAPPDATA%\Vrac`, then the « Vrac/steam-api-key » entry of the Credential Manager if you had entered a key.
+The Microsoft Store version does not contact GitHub: the Store keeps it up to date.
+
+To remove everything on Windows: uninstall the Store version or, for the zip version, delete `Vrac.exe`, `%APPDATA%\Vrac` and `%LOCALAPPDATA%\Vrac`, then in both cases the « Vrac/steam-api-key » entry of the Credential Manager if you had entered a key.
 
 Privacy policies of these services are linked in the French section above.
