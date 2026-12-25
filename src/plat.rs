@@ -86,7 +86,65 @@ pub fn home() -> PathBuf {
     var_dir(if cfg!(windows) { "USERPROFILE" } else { "HOME" }).unwrap_or_default()
 }
 
+/// Transmet le paquet au suivi du temps, que Windows peut démarrer hors du paquet.
+pub const PAQUET: &str = "VRAC_PAQUET";
+
+/// Le nom du paquet si Vrac vient du Microsoft Store, rien pour la version en zip.
+pub fn paquet() -> Option<&'static str> {
+    static P: std::sync::OnceLock<Option<String>> = std::sync::OnceLock::new();
+    P.get_or_init(|| lit_paquet().or_else(|| std::env::var(PAQUET).ok().filter(|p| cfg!(windows) && !p.is_empty()))).as_deref()
+}
+
+#[cfg(windows)]
+fn lit_paquet() -> Option<String> {
+    #[link(name = "kernel32")]
+    extern "system" {
+        fn GetCurrentPackageFamilyName(taille: *mut u32, nom: *mut u16) -> i32;
+    }
+    let mut nom = [0u16; 256];
+    let mut taille = nom.len() as u32;
+    let ok = unsafe { GetCurrentPackageFamilyName(&mut taille, nom.as_mut_ptr()) } == 0;
+    // La taille compte le zéro final.
+    ok.then(|| String::from_utf16_lossy(&nom[..(taille as usize).saturating_sub(1)]))
+}
+#[cfg(not(windows))]
+fn lit_paquet() -> Option<String> {
+    None
+}
+
+/// Dans un paquet, Windows détourne ce que Vrac écrit dans AppData, et les programmes qu'il lance (curl)
+/// ne le voient pas. Le dossier du paquet, lui, est le même pour tous.
+fn dossier_paquet(genre: &str) -> Option<PathBuf> {
+    Some(var_dir("LOCALAPPDATA")?.join("Packages").join(paquet()?).join(genre).join("Vrac"))
+}
+
+/// Premier lancement de la version du Store : reprend les réglages, les temps de jeu et les pochettes
+/// choisies à la main de la version en zip, sans y toucher.
+pub fn reprend_zip() {
+    let (Some(config), Some(cache)) = (dossier_paquet("LocalState"), dossier_paquet("LocalCache")) else { return };
+    if config.exists() {
+        return;
+    }
+    let ancien = |v| var_dir(v).unwrap_or_default().join("Vrac");
+    copie(&ancien("APPDATA"), &config, |n| n.starts_with("state.json"));
+    copie(&ancien("APPDATA").join("temps"), &config.join("temps"), |n| n.ends_with(".json"));
+    copie(&ancien("LOCALAPPDATA").join("covers"), &cache.join("covers"), |n| n.starts_with("custom_"));
+}
+
+/// Copie les fichiers (pas les sous-dossiers) dont le nom convient.
+pub(crate) fn copie(de: &Path, vers: &Path, convient: impl Fn(&str) -> bool) {
+    let _ = std::fs::create_dir_all(vers);
+    for e in std::fs::read_dir(de).into_iter().flatten().flatten() {
+        if e.path().is_file() && convient(&e.file_name().to_string_lossy()) {
+            let _ = std::fs::copy(e.path(), vers.join(e.file_name()));
+        }
+    }
+}
+
 pub fn config_dir() -> PathBuf {
+    if let Some(d) = dossier_paquet("LocalState") {
+        return d;
+    }
     if cfg!(windows) {
         var_dir("APPDATA").unwrap_or_default().join("Vrac")
     } else if cfg!(target_os = "macos") {
@@ -97,6 +155,9 @@ pub fn config_dir() -> PathBuf {
 }
 
 pub fn cache_dir() -> PathBuf {
+    if let Some(d) = dossier_paquet("LocalCache") {
+        return d;
+    }
     if cfg!(windows) {
         var_dir("LOCALAPPDATA").unwrap_or_default().join("Vrac")
     } else if cfg!(target_os = "macos") {

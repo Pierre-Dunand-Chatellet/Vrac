@@ -80,6 +80,7 @@ fn main() -> eframe::Result {
         let _ = writeln!(std::io::stdout(), "{}", env!("CARGO_PKG_VERSION"));
         return Ok(());
     }
+    plat::reprend_zip();
     plat::reprend_lanceur();
     // Gardé jusqu'à la fin : une deuxième fenêtre écraserait les réglages de la première.
     let seul = if args.first().is_some_and(|a| a == RELANCE) {

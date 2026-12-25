@@ -5,7 +5,10 @@ use crate::*;
 use sha2::{Digest, Sha256};
 use std::{io::Read, process::Stdio, time::Duration};
 
-pub(crate) const POSSIBLE: bool = cfg!(any(windows, target_os = "linux"));
+/// Celle du Microsoft Store est mise à jour par le Store, jamais par Vrac.
+pub(crate) fn possible() -> bool {
+    cfg!(any(windows, target_os = "linux")) && plat::paquet().is_none()
+}
 /// Le nouveau programme attend que l'ancien soit fermé.
 pub(crate) const RELANCE: &str = "--apres-maj";
 const DEPOT: &str = "https://github.com/Pierre-Dunand-Chatellet/Vrac/releases/download/";
@@ -165,14 +168,14 @@ fn programme() -> Option<PathBuf> {
 
 /// Au démarrage : retient où est Vrac et efface les restes de la dernière mise à jour.
 pub(crate) fn au_demarrage() {
-    if let Some(moi) = programme().filter(|_| POSSIBLE) {
+    if let Some(moi) = programme().filter(|_| possible()) {
         nettoie(&moi);
     }
 }
 
 impl App {
     pub(crate) fn mets_a_jour(&mut self, ctx: &egui::Context, version: String, seule: bool) {
-        if !POSSIBLE {
+        if !possible() {
             open_url(DERNIERE);
             return;
         }
